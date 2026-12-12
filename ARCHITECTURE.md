@@ -1,7 +1,7 @@
 # Architecture — VictorDrax
 
 Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus an optional shell root module in
-`module/`. Packages under `app/src/main/aidl/com/victorious/victordrax/`:
+`module/`. Packages under `app/src/main/java/com/victorious/victordrax/` (Shizuku AIDL in `app/src/main/aidl/`):
 
 | Package | What |
 |---|---|
