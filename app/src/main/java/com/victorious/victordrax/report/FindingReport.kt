@@ -5,6 +5,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.pdf.PdfDocument
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import java.io.OutputStream
@@ -48,6 +49,7 @@ object FindingReport {
         if (e.isAuthorized) {
             appendLine("- Authorized by: ${e.authorizedBy}")
             appendLine("- Date: ${fmt(e.authorizedDate, tz)}")
+            appendLine("- End date: ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}")
             appendLine("- Document: ${e.authDocUri}")
         } else appendLine("> ⚠ NO AUTHORIZATION RECORDED.")
         appendLine()
@@ -98,7 +100,9 @@ object FindingReport {
         line("Assessment Report: ${e.name}", Paint(text).apply { textSize = 14f; isFakeBoldText = true })
         line("Client: ${e.client}    Generated: ${fmt(System.currentTimeMillis(), tz)}")
         line("")
-        line(if (e.isAuthorized) "Authorized by ${e.authorizedBy} on ${fmt(e.authorizedDate, tz)}" else "WARNING: NO AUTHORIZATION RECORDED")
+        line(if (e.isAuthorized) "Authorized by ${e.authorizedBy} on ${fmt(e.authorizedDate, tz)}; end ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}" +
+            (if (Authorization.status(e, System.currentTimeMillis()) == Authorization.Status.EXPIRED) " (Expired)" else "")
+            else "WARNING: NO AUTHORIZATION RECORDED")
         line("")
         line("Executive summary", Paint(text).apply { isFakeBoldText = true })
         line(executiveSummary(e, findings))

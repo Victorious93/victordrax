@@ -11,10 +11,10 @@ phone with ANDRAX-NG installed.
 
 ## D2 — Tighter authorization
 
-- [ ] Add an authorization **end date** to engagements. Today an engagement records who authorized it and when, but
+- [x] Add an authorization **end date** to engagements. Today an engagement records who authorized it and when, but
       has no expiry, so a schedule keeps firing after the test window closes. Refuse runs and pause schedules after
       the end date.
-- [ ] Note in the UI that hostname scope entries are matched by name: a hostname in scope can resolve to an address
+- [x] Note in the UI that hostname scope entries are matched by name: a hostname in scope can resolve to an address
       outside the authorized range. Consider resolving and re-checking IPs before a scan.
 
 ## D3 — Planned features

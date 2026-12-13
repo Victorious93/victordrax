@@ -13,6 +13,7 @@ class MitmConsoleTest {
         authorizedBy = if (authorized) "Don" else "",
         authorizedDate = if (authorized) 1L else 0L,
         authDocUri = if (authorized) "content://auth/1" else "",
+        authorizationEndsAt = if (authorized) 9_000_000_000_000L else null,
     )
 
     @Test fun parseJsonl() {

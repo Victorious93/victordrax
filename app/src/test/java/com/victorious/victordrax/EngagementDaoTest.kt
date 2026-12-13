@@ -36,6 +36,9 @@ class EngagementDaoTest {
         assertEquals(listOf("10.0.0.0/24", "192.168.1.10"), e.scopeList())
         dao.update(e.copy(authorizedBy = "Jane, CISO", authorizedDate = 1_700_000_000_000, authDocUri = "content://doc/1"))
         assertTrue(dao.get(id)!!.isAuthorized)
+        assertNull(dao.get(id)!!.authorizationEndsAt)
+        dao.update(dao.get(id)!!.copy(authorizationEndsAt = 9_000_000_000_000L))
+        assertEquals(9_000_000_000_000L, dao.get(id)!!.authorizationEndsAt)
         assertEquals(1, dao.all().first().size)
     }
 

@@ -22,6 +22,7 @@ import com.victorious.victordrax.LEGAL_NOTICE
 import com.victorious.victordrax.data.Root
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.terminal.InstallVictorSuiteDialog
 import com.victorious.victordrax.terminal.TerminalRequest
@@ -84,7 +85,7 @@ fun BeefScreen(settings: Settings) {
                     modifier = Modifier.menuAnchor().fillMaxWidth(), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(pickerOpen) })
                 ExposedDropdownMenu(pickerOpen, { pickerOpen = false }) {
                     engagements.forEach { e ->
-                        DropdownMenuItem(text = { Text(e.name + if (e.isAuthorized) "" else " (no authorization)") },
+                        DropdownMenuItem(text = { Text(e.name + Authorization.menuSuffix(e)) },
                             onClick = { engId = e.id; pickerOpen = false })
                     }
                 }

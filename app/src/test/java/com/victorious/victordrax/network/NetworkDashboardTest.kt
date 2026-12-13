@@ -13,6 +13,7 @@ class NetworkDashboardTest {
         authorizedBy = if (authorized) "Don" else "",
         authorizedDate = if (authorized) 1L else 0L,
         authDocUri = if (authorized) "content://auth/1" else "",
+        authorizationEndsAt = if (authorized) 9_000_000_000_000L else null,
     )
 
     @Test fun parsesHostsWithOsAndDown() {
@@ -86,6 +87,7 @@ class NetworkDashboardTest {
         assertTrue(NetworkCommands.guard(eng("10.0.0.0/24", authorized = false), "10.0.0.5") is RunGuard.Blocked)
         assertTrue(NetworkCommands.guard(eng("10.0.0.0/24"), "1.2.3.4") is RunGuard.Blocked)
         assertEquals(RunGuard.Ok, NetworkCommands.guard(eng("10.0.0.0/24"), "10.0.0.5"))
+        assertTrue((NetworkCommands.guard(eng("10.0.0.0/24").copy(authorizationEndsAt = 10L), "10.0.0.5", now = 10L) as RunGuard.Blocked).reason.contains("expired", true))
         assertEquals(RunGuard.Ok, NetworkCommands.guard(eng("lab.local\n10.0.0.0/24"), "db.lab.local"))
     }
 

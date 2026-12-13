@@ -2,6 +2,7 @@ package com.victorious.victordrax.mitm
 
 import com.victorious.victordrax.data.Scope
 import com.victorious.victordrax.data.Validation
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.workflow.RunGuard
 
@@ -13,11 +14,12 @@ import com.victorious.victordrax.workflow.RunGuard
  */
 object MitmCommands {
 
-    /** Gate: must have an authorized engagement. */
-    fun guard(engagement: Engagement?): RunGuard = when {
-        engagement == null -> RunGuard.Blocked("Select an engagement first.")
-        !engagement.isAuthorized -> RunGuard.Blocked("The engagement has no authorization record. Record written authorization before running a proxy.")
-        else -> RunGuard.Ok
+    /** Gate: must have an authorized engagement whose end date is still ahead. */
+    fun guard(engagement: Engagement?, now: Long = System.currentTimeMillis()): RunGuard {
+        if (engagement == null) return RunGuard.Blocked("Select an engagement first.")
+        Authorization.denial(engagement, "The engagement has no authorization record. Record written authorization before running a proxy.", now)
+            ?.let { return RunGuard.Blocked(it) }
+        return RunGuard.Ok
     }
 
     /** Flag whether a captured flow's host sits inside the engagement scope (advisory). */

@@ -1,5 +1,6 @@
 package com.victorious.victordrax
 
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.db.Note
@@ -8,6 +9,7 @@ import com.victorious.victordrax.report.EngagementReport
 import com.victorious.victordrax.report.EngagementReportData
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.Calendar
 import java.util.TimeZone
 
 class EngagementReportTest {
@@ -35,6 +37,24 @@ class EngagementReportTest {
         assertTrue(m.contains("NO AUTHORIZATION RECORDED"))
         assertFalse(m.contains("Jane CISO"))
         assertTrue(md().contains("**Authorized by:** Jane CISO"))
+        assertTrue(md().contains("**End date:** not set"))
+        assertTrue(md().contains("**Status:** End date required"))
+    }
+
+    @Test fun reportsInclusiveEndDateAndExpiredState() {
+        val end = Authorization.exclusiveEndOfPickedDay(
+            Calendar.getInstance(utc).apply {
+                clear()
+                set(2026, Calendar.DECEMBER, 13, 0, 0, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.timeInMillis,
+            utc,
+        )
+        val active = md(auth.copy(authorizationEndsAt = end))
+        assertTrue(active.contains("**End date:** 2026-12-13"))
+        assertTrue(active.contains("**Status:** Active"))
+        val expired = md(auth.copy(authorizationEndsAt = 1_700_000_000_000L))
+        assertTrue(expired.contains("**Status:** Expired"))
     }
 
     @Test fun emptyScopeAndNoData() {
