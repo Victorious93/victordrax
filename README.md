@@ -25,7 +25,7 @@ An Android app (Kotlin + Jetpack Compose) for setting up and driving the **ANDRA
 
 ## Features
 
-- **Status and install:** shows root (`su`) detection, CPU architecture and free storage, explains the requirements and links the official upstream sources. *Fully automatic download and setup of ANDRAX-NG is **Planned**.*
+- **Status and install:** shows root (`su`) detection, CPU architecture and free storage, and installs an official ANDRAX-NG Portable `*.tar.xz.cpt` from Download via VictorSuite (BusyBox is detected, not bundled). See [docs/install-core.md](docs/install-core.md). *Fully automatic download of ANDRAX-NG is **Planned**.*
 - **Engagements and scope:** authorization on record, scope validation and an argv-safe command launcher.
 - **Kali Top 10 tool screens:** forms for Nmap, sqlmap, THC Hydra, John the Ripper, Aircrack-ng and OWASP ZAP; a Metasploit resource builder; launch-only Burp Suite, Maltego and Wireshark in the VNC desktop. See [docs/top10-tools.md](docs/top10-tools.md).
 - **Scan viewer and network discovery:** import nmap XML (`-oX`, XXE-hardened), grepable (`-oG`), JSON or CSV; sortable, filterable tables and host cards with one-tap "create finding".
