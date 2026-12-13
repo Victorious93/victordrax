@@ -1,0 +1,54 @@
+# Architecture — VictorDrax
+
+Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus an optional shell root module in
+`module/`. Packages under `app/src/main/java/com/victorious/victordrax/` (Shizuku AIDL in `app/src/main/aidl/`):
+
+| Package | What |
+|---|---|
+| `data/` | `Scope` (target and scope validation), `Validation` (argv allow-lists and escaping), `Root`, `Checksum`, `SettingsRepo` |
+| `db/` | Room database: engagements, findings, tool runs, playbooks, schedules |
+| `engage/` | Engagement screens and authorization record (who, date, signed document URI) |
+| `privilege/` | `Privilege`, `PrivilegeMode`: Auto prefers root, then Shizuku, then unprivileged |
+| `shizuku/` | `ShizukuGate`, `ShizukuShell`, `ShellUserService` (elevated shell through Shizuku) |
+| `terminal/` | `TerminalLauncher`: sends commands to VictorSuite via `RUN_COMMAND`, clipboard fallback in the foreground |
+| `tools/` | Top 10 tool forms and specs, `ToolCatalog`, payload and listener builder, output parsers |
+| `scan/`, `network/` | Scan import (nmap XML/grepable, JSON, CSV), host tables and discovery |
+| `workflow/` | Playbooks with `{variables}` |
+| `schedule/` | `ScheduleWorker` (WorkManager): re-checks authorization and scope when it fires, then sends steps to VictorSuite |
+| `capture/` | Run output capture: VictorSuite tees output to a per-run log that VictorDrax imports |
+| `findings/`, `report/` | Findings, evidence, CVSS 3.1 calculator, PDF and Markdown reports |
+| `beef/`, `mitm/` | BeEF-XSS control panel and `mitmdump` console (through VictorSuite) |
+| `afos/` | afos-ng package catalog and install/update inside the chroot |
+| `install/` | Status screen and install worker (automatic ANDRAX-NG setup is planned) |
+| `desktop/` | VNC desktop launcher |
+| `pairing/` | Shizuku wireless-debugging pairing helper |
+| `backup/` | Encrypted backup and restore (AES-256-GCM, PBKDF2-HMAC-SHA256, 210k iterations) |
+| `dash/`, `widget/`, `manual/`, `ui/` | Dashboard, home-screen widgets, in-app Markdown manual, theme and components |
+
+## Run path
+
+```
+Tool form / workflow / schedule
+  -> Engagement.isAuthorized && Scope.inScope(target)      (refuses otherwise)
+  -> Validation (allow-lists, argv escaping)
+  -> TerminalLauncher -> VictorSuite RUN_COMMAND -> ANDRAX-NG chroot (when installed)
+  -> RunCapture: output teed to <capture folder>/<run>.log + exit sentinel -> imported into tool_runs
+```
+
+In-app privileged work (installer, VNC, diagnostics) goes through `Privilege.exec`, which picks root or Shizuku.
+
+## Exported components
+
+- `MainActivity` (launcher).
+- Two Glance widget receivers (`StatsWidgetReceiver`, `QuickLaunchWidgetReceiver`).
+- The Shizuku provider, protected by `INTERACT_ACROSS_USERS_FULL`.
+
+The WorkManager foreground service and the FileProvider are not exported.
+
+## Root module (`module/`)
+
+Optional Magisk / KernelSU / APatch module. At boot it bind-mounts the ANDRAX-NG chroot idempotently and installs
+the `victordrax-chroot` and `victordrax-mounts` helpers. See [docs/root-module.md](docs/root-module.md).
+
+---
+*Victorious Framework*
