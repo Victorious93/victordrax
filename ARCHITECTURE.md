@@ -19,7 +19,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | `findings/`, `report/` | Findings, evidence, CVSS 3.1 calculator, PDF and Markdown reports |
 | `beef/`, `mitm/` | BeEF-XSS control panel and `mitmdump` console (through VictorSuite) |
 | `afos/` | afos-ng package catalog and install/update inside the chroot |
-| `install/` | Status screen and install worker (automatic ANDRAX-NG setup is planned) |
+| `install/` | Portable core install (local `*.tar.xz.cpt` via VictorSuite tar/xz) and the URL rootfs worker. Automatic download is still planned |
 | `desktop/` | VNC desktop launcher |
 | `pairing/` | Shizuku wireless-debugging pairing helper |
 | `backup/` | Encrypted backup and restore (AES-256-GCM, PBKDF2-HMAC-SHA256, 210k iterations) |

@@ -19,6 +19,7 @@ phone with ANDRAX-NG installed.
 
 ## D3 — Planned features
 
+- [x] Portable core install from a local official `*.tar.xz.cpt` in Download (see [docs/install-core.md](docs/install-core.md)). The app does not download or redistribute the core.
 - [ ] Fully automatic, checksum-verified download and setup of ANDRAX-NG (README: Planned).
 
 ## D4 — Release

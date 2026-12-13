@@ -35,6 +35,8 @@ import com.victorious.victordrax.desktop.DesktopScreen
 import com.victorious.victordrax.engage.EngagementDetailScreen
 import com.victorious.victordrax.engage.EngagementListScreen
 import com.victorious.victordrax.install.InstallScreen
+import com.victorious.victordrax.install.ToolboxProbe
+import com.victorious.victordrax.install.ToolboxStatus
 import com.victorious.victordrax.terminal.TerminalScreen
 import com.victorious.victordrax.tools.ToolDetailScreen
 import com.victorious.victordrax.tools.ToolFormScreen
@@ -298,6 +300,19 @@ fun SettingsScreen(settings: Settings, repo: SettingsRepo, prefs: Prefs, openWir
             OutlinedTextField(path, { path = it }, Modifier.fillMaxWidth(), singleLine = true, isError = !Validation.isSafePath(path))
             Button({ scope.launch { repo.setInstallPath(path) } }, enabled = Validation.isSafePath(path) && !settings.envInstalled) { Text("Save path") }
             if (settings.envInstalled) Text("Uninstall before changing the path.", style = MaterialTheme.typography.bodySmall)
+        }
+        Section("Toolbox") {
+            var toolbox by remember { mutableStateOf(ToolboxProbe.report()) }
+            var victorSuite by remember { mutableStateOf(ToolboxProbe.victorSuiteInstalled(ctx)) }
+            Text(
+                "BusyBox and toybox already on this device. VictorDrax does not bundle BusyBox.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            ToolboxStatus(toolbox, victorSuite)
+            TextButton({
+                toolbox = ToolboxProbe.report()
+                victorSuite = ToolboxProbe.victorSuiteInstalled(ctx)
+            }) { Text("Refresh") }
         }
         Section("VNC display") {
             OutlinedTextField(display, { display = it }, Modifier.fillMaxWidth(), singleLine = true, isError = !Validation.isVncDisplay(display))

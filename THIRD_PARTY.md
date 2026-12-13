@@ -21,6 +21,13 @@ This repository contains only original code. No upstream files are copied.
 - https://github.com/Victorious93/VictorSuite is a Termux-based terminal app. This app only sends it Android intents
   (`com.termux.RUN_COMMAND`). No VictorSuite or Termux source or binaries are included here.
 
+## BusyBox (optional, not bundled)
+
+The install screen and Settings detect `busybox`, Magisk's BusyBox, and `toybox` if they are already
+on the device. No BusyBox binary is in this repository or in the root module. Unpack uses VictorSuite's
+`tar` and `xz`. Optional fallback the user can install themselves: osm0sis android-busybox-ndk
+(https://github.com/osm0sis/android-busybox-ndk).
+
 ## mitmproxy / mitmdump (optional runtime)
 
 Not bundled. The MITM console launches `mitmdump` inside VictorSuite/ANDRAX when the operator has installed it. Upstream: https://mitmproxy.org/ (MIT License).

@@ -13,3 +13,6 @@ The ANDRAX chroot requires real root (uid 0). That means either `su`, or Shizuku
 
 ## Active backend
 The Settings screen shows the live active backend and whether chroot is available (`chroot OK` vs `chroot needs uid 0`).
+
+## Toolbox
+Settings and **Install environment** show whether BusyBox, Magisk BusyBox, and toybox are already on the device. VictorDrax does not bundle BusyBox. Core unpack uses VictorSuite's tar and xz. See **Installer & rootfs**.

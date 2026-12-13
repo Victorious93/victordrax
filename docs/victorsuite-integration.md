@@ -76,3 +76,10 @@ The launch contract above is unchanged. Only the chroot wrapper inside the `bash
 | Unprivileged | host VictorSuite shell with no wrapper |
 
 VictorSuite runs in its own process, so it can't use VictorDrax's in-process `ShizukuShell` binder. `rish` is Shizuku's supported terminal bridge. In the Shizuku app, use "Use Shizuku in terminal apps" → Export, then put `rish` and `rish_shizuku.dex` on VictorSuite's `$PATH`. If `rish` is missing, the session prints how to set it up and drops to a host shell.
+
+## Portable core unpack
+
+**More → Install environment** hands the ANDRAX-NG Portable unpack to this same `RUN_COMMAND` path.
+The script is built in `install/PortableCore.kt`. `chroot` stays off, because the core is not installed
+yet; the script elevates with `su` or `rish` and runs VictorSuite's `tar`/`xz` on the host. Clipboard
+fallback is unchanged. See [install-core.md](install-core.md).
