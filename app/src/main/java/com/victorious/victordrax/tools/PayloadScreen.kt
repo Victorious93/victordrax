@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.capture.RunOutputStore
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.findings.FindingsRepo
 import com.victorious.victordrax.terminal.*
@@ -62,19 +63,20 @@ fun PayloadBuilderScreen(settings: Settings) {
     val built = PayloadBuilder.buildPayload(opts)
     val handler = PayloadBuilder.buildHandler(opts)
 
-    fun gateFail(): String? = when {
-        engagement == null -> "Select an active engagement first (Engage tab)."
-        engagement?.isAuthorized != true -> "The active engagement has no authorization on record (who, date, document)."
-        else -> null
+    fun gateFail(): String? {
+        val e = engagement ?: return "Select an active engagement first (Engage tab)."
+        return Authorization.denial(e, "The active engagement has no authorization on record (who, date, document).")
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle("Payload & listener builder")
         AuthorizedBanner()
+        val active = engagement
+        val denial = active?.let { Authorization.denial(it, "Active engagement \"${it.name}\" has no authorization on record.") }
         val (eText, eColor) = when {
-            engagement == null -> "No active engagement selected." to MaterialTheme.colorScheme.error
-            engagement?.isAuthorized != true -> "Active engagement \"${engagement?.name}\" has no authorization on record." to MaterialTheme.colorScheme.secondary
-            else -> "Active engagement: ${engagement?.name}" to MaterialTheme.colorScheme.primary
+            active == null -> "No active engagement selected." to MaterialTheme.colorScheme.error
+            denial != null -> denial to MaterialTheme.colorScheme.secondary
+            else -> "Active engagement: ${active.name} · through ${Authorization.endDateLabel(active.authorizationEndsAt)}" to MaterialTheme.colorScheme.primary
         }
         Text(eText, color = eColor, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
         Section("Scope & use") {

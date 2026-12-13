@@ -22,6 +22,11 @@ data class Engagement(
     val createdAt: Long = System.currentTimeMillis(),
     /** Optional executive summary override for the pro report (blank = auto-generated). */
     val execSummary: String = "",
+    /**
+     * Exclusive epoch millis when this authorization window closes.
+     * Null on rows saved before end dates existed; those must get one before the next run.
+     */
+    val authorizationEndsAt: Long? = null,
 ) {
     val isAuthorized: Boolean get() = authorizedBy.isNotBlank() && authorizedDate > 0 && authDocUri.isNotBlank()
     fun scopeList(): List<String> = scope.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -223,7 +228,7 @@ interface ScanDao {
 
 @Database(
     entities = [Engagement::class, Note::class, Finding::class, Playbook::class, PlaybookStep::class, ScanImport::class, ToolRun::class],
-    version = 4, exportSchema = true,
+    version = 5, exportSchema = true,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun engagements(): EngagementDao
@@ -269,10 +274,17 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        /** v5: authorization end date. Existing rows stay null until the operator sets one. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE engagements ADD COLUMN authorizationEndsAt INTEGER DEFAULT NULL")
+            }
+        }
+
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "victorious.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { inst = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { inst = it }
         }
     }
 }

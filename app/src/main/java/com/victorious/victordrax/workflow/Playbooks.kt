@@ -1,6 +1,7 @@
 package com.victorious.victordrax.workflow
 
 import com.victorious.victordrax.data.Scope
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.terminal.VictorSuiteLauncher
 
@@ -33,14 +34,15 @@ object Playbooks {
 
     /**
      * Guard that must pass before any step runs:
-     * - an engagement must be selected and fully authorized,
+     * - an engagement must be selected and fully authorized, with an end date still ahead,
      * - every required variable must be supplied,
      * - a `target` value (if present) must be a valid target inside the engagement scope,
      * - every resolved command must be launch-safe.
      */
-    fun guard(engagement: Engagement?, commands: List<String>, values: Map<String, String>): RunGuard {
+    fun guard(engagement: Engagement?, commands: List<String>, values: Map<String, String>, now: Long = System.currentTimeMillis()): RunGuard {
         if (engagement == null) return RunGuard.Blocked("Select an engagement first.")
-        if (!engagement.isAuthorized) return RunGuard.Blocked("The engagement has no authorization record. Record written authorization before running tools.")
+        Authorization.denial(engagement, "The engagement has no authorization record. Record written authorization before running tools.", now)
+            ?.let { return RunGuard.Blocked(it) }
         val needed = variablesIn(commands)
         needed.firstOrNull { values[it].isNullOrBlank() }?.let { return RunGuard.Blocked("Provide a value for {$it}.") }
         values["target"]?.let { t ->

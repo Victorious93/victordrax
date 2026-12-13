@@ -21,16 +21,16 @@
 
 An Android app (Kotlin + Jetpack Compose) for setting up and driving the **ANDRAX-NG** penetration-testing environment from [SNAKE Security](https://github.com/snakesec): engagements with recorded authorization, scope-checked tool launches, scan import, findings and reports. Package id: `com.victorious.victordrax`, version 0.2.0.
 
-> ⚠️ **Authorized testing only.** Use this only on systems you own or have written permission to test. The app makes you accept this notice on first launch and keeps it visible in About. All offensive actions are tied to an engagement with a recorded authorization (who, date, document) and a scope; nothing runs against targets outside that scope.
+> ⚠️ **Authorized testing only.** Use this only on systems you own or have written permission to test. The app makes you accept this notice on first launch and keeps it visible in About. All offensive actions are tied to an engagement with a recorded authorization (who, date, document, end date) and a scope; nothing runs against targets outside that scope, and nothing runs after the authorization end date.
 
 ## Features
 
 - **Status and install:** shows root (`su`) detection, CPU architecture and free storage, and installs an official ANDRAX-NG Portable `*.tar.xz.cpt` from Download via VictorSuite (BusyBox is detected, not bundled). See [docs/install-core.md](docs/install-core.md). *Fully automatic download of ANDRAX-NG is **Planned**.*
-- **Engagements and scope:** authorization on record, scope validation and an argv-safe command launcher.
+- **Engagements and scope:** authorization on record (who, date, signed document, and an end date), scope validation, a warning when a hostname resolves outside the IP/CIDR scope, and an argv-safe command launcher. Runs stop, and schedules pause, after the end date.
 - **Kali Top 10 tool screens:** forms for Nmap, sqlmap, THC Hydra, John the Ripper, Aircrack-ng and OWASP ZAP; a Metasploit resource builder; launch-only Burp Suite, Maltego and Wireshark in the VNC desktop. See [docs/top10-tools.md](docs/top10-tools.md).
 - **Scan viewer and network discovery:** import nmap XML (`-oX`, XXE-hardened), grepable (`-oG`), JSON or CSV; sortable, filterable tables and host cards with one-tap "create finding".
-- **Workflows:** playbooks with `{variables}` stored in Room; a run needs an authorized engagement and an in-scope target. Built in: Nmap service scan, passive host recon (whois/dig), top-ports TCP sweep.
-- **Scan scheduler:** WorkManager with a scope and authorization guard and notifications.
+- **Workflows:** playbooks with `{variables}` stored in Room; a run needs an authorized engagement whose end date has not passed, and an in-scope target. Built in: Nmap service scan, passive host recon (whois/dig), top-ports TCP sweep.
+- **Scan scheduler:** WorkManager with a scope and authorization guard (including the engagement end date) and notifications. A run after the end date is skipped and the schedule is paused.
 - **Findings and reports:** status, tags, evidence and a CVSS 3.1 calculator; executive summary; branded PDF and Markdown export.
 - **BeEF-XSS control panel** and a **MITM proxy console** (`mitmdump` through VictorSuite, with flow import and filters), framed for your own authorized test traffic.
 - **afos-ng packages:** browse the bundled catalog and run `afos` install/update inside the ANDRAX-NG chroot via VictorSuite (needs a rooted device with the environment installed).

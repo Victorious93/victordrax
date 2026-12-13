@@ -1,5 +1,6 @@
 package com.victorious.victordrax.schedule
 
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.workflow.Playbooks
 import com.victorious.victordrax.workflow.RunGuard
@@ -45,9 +46,11 @@ object Scheduler {
     const val MAX_AHEAD_MS = 366L * 24 * 3_600_000L
 
     /**
-     * Refuses to schedule unless: engagement exists and is authorized, the commands use {target},
-     * the target is a valid in-scope host, and every resolved command is launch-safe
-     * (delegates to [Playbooks.guard], the same guard used for manual runs).
+     * Refuses to schedule unless: engagement exists, is authorized, and its end date is still ahead;
+     * the commands use {target}; the target is a valid in-scope host; and every resolved command is
+     * launch-safe (delegates to [Playbooks.guard], the same guard used for manual runs).
+     * A one-off whose first run falls after the end date is refused at create time. When a run
+     * fires after the window, [Playbooks.guard] blocks it and the worker pauses the schedule.
      */
     fun validate(s: ScheduledScan, engagement: Engagement?, now: Long, forCreate: Boolean = true): RunGuard {
         if (engagement == null || engagement.id != s.engagementId) return RunGuard.Blocked("Pick an authorized engagement.")
@@ -55,9 +58,12 @@ object Scheduler {
         if ("target" !in Playbooks.variablesIn(s.commands))
             return RunGuard.Blocked("Scheduled commands must use {target} so the scope can be enforced.")
         if (s.target.isBlank()) return RunGuard.Blocked("Enter an in-scope target.")
-        val g = Playbooks.guard(engagement, s.commands, mapOf("target" to s.target.trim()))
+        val g = Playbooks.guard(engagement, s.commands, mapOf("target" to s.target.trim()), now)
         if (g != RunGuard.Ok) return g
         if (forCreate) {
+            val end = engagement.authorizationEndsAt
+            if (end != null && end > 0L && s.firstRunAt >= end)
+                return RunGuard.Blocked("The first run is after the authorization end date (${Authorization.formatInclusiveEnd(end)}). Re-authorize with a later end date first.")
             if (s.repeat == Repeat.ONCE && s.firstRunAt < now + MIN_LEAD_MS) return RunGuard.Blocked("Pick a time at least 1 minute from now.")
             if (s.firstRunAt > now + MAX_AHEAD_MS) return RunGuard.Blocked("Pick a time within the next year.")
         }

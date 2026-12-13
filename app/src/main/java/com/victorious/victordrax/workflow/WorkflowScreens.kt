@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Playbook
 import com.victorious.victordrax.db.PlaybookStep
 import com.victorious.victordrax.findings.FindingsRepo
@@ -26,7 +27,9 @@ import com.victorious.victordrax.terminal.rememberTerminalLaunchState
 import com.victorious.victordrax.terminal.requestFor
 import com.victorious.victordrax.ui.AuthorizedBanner
 import com.victorious.victordrax.ui.GradientTitle
+import com.victorious.victordrax.ui.HostScopeConfirmDialog
 import com.victorious.victordrax.ui.Section
+import com.victorious.victordrax.ui.rememberHostScopeConfirm
 import kotlinx.coroutines.launch
 
 /** Seeds the built-in passive recon playbooks once. */
@@ -82,6 +85,7 @@ fun PlaybookScreen(id: Long, settings: Settings, back: () -> Unit) {
     val values = remember { mutableStateMapOf<String, String>() }
     var pickerOpen by remember { mutableStateOf(false) }
     val launch = rememberTerminalLaunchState()
+    val hostWarn = rememberHostScopeConfirm()
     val eng = engagements.firstOrNull { it.id == engId }
     val cmds = steps.map { it.command }
     val vars = Playbooks.variablesIn(cmds)
@@ -138,7 +142,7 @@ fun PlaybookScreen(id: Long, settings: Settings, back: () -> Unit) {
                 OutlinedTextField(eng?.name ?: "Select engagement", {}, readOnly = true, label = { Text("Engagement") },
                     modifier = Modifier.menuAnchor().fillMaxWidth(), trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(pickerOpen) })
                 ExposedDropdownMenu(pickerOpen, { pickerOpen = false }) {
-                    engagements.forEach { e -> DropdownMenuItem(text = { Text(e.name + if (e.isAuthorized) "" else " (no authorization)") }, onClick = { engId = e.id; pickerOpen = false }) }
+                    engagements.forEach { e -> DropdownMenuItem(text = { Text(e.name + Authorization.menuSuffix(e)) }, onClick = { engId = e.id; pickerOpen = false }) }
                 }
             }
             eng?.let { Text("Scope: " + it.scopeList().joinToString(", ").ifBlank { "(empty)" }, style = MaterialTheme.typography.bodySmall) }
@@ -151,15 +155,23 @@ fun PlaybookScreen(id: Long, settings: Settings, back: () -> Unit) {
             resolved.forEach { r ->
                 Row {
                     Text(r.command, Modifier.weight(1f).padding(top = 12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                    TextButton({ launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label))) }) { Text("Run") }
+                    TextButton({
+                        hostWarn.gate(values["target"].orEmpty(), eng?.scopeList().orEmpty()) {
+                            launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label)))
+                        }
+                    }) { Text("Run") }
                 }
             }
-            Button({ resolved.forEach { r -> launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label))) } },
-                enabled = guard == RunGuard.Ok && resolved.isNotEmpty()) {
+            Button({
+                hostWarn.gate(values["target"].orEmpty(), eng?.scopeList().orEmpty()) {
+                    resolved.forEach { r -> launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label))) }
+                }
+            }, enabled = guard == RunGuard.Ok && resolved.isNotEmpty()) {
                 Icon(Icons.Default.PlayArrow, null); Text("Run all in VictorSuite") }
             Text("Each step opens its own VictorSuite session.", style = MaterialTheme.typography.bodySmall)
             launch.message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
         }
     }
     InstallVictorSuiteDialog(launch)
+    HostScopeConfirmDialog(hostWarn)
 }

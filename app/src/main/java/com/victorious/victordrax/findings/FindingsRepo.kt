@@ -1,6 +1,7 @@
 package com.victorious.victordrax.findings
 
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.db.ToolRun
 import com.victorious.victordrax.capture.RunCapture
@@ -40,7 +41,7 @@ class FindingsRepo(private val db: AppDb, private val clock: () -> Long = System
      */
     suspend fun recordRun(engagementId: Long, label: String, command: String, source: String = "tool", target: String = "", outputPath: String = ""): Long? {
         val e = db.engagements().get(engagementId) ?: return null
-        if (!e.isAuthorized) return null
+        if (Authorization.denial(e, "unauthorized", clock()) != null) return null
         return db.toolRuns().insert(ToolRun(engagementId = engagementId, label = label, command = command, source = source, target = target, startedAt = clock(), outputPath = outputPath))
     }
 

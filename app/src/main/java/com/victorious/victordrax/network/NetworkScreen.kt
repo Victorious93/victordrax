@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.findings.FindingsRepo
@@ -30,8 +31,10 @@ import com.victorious.victordrax.terminal.rememberTerminalLaunchState
 import com.victorious.victordrax.terminal.requestFor
 import com.victorious.victordrax.ui.AuthorizedBanner
 import com.victorious.victordrax.ui.GradientTitle
+import com.victorious.victordrax.ui.HostScopeConfirmDialog
 import com.victorious.victordrax.ui.NeonCard
 import com.victorious.victordrax.ui.Section
+import com.victorious.victordrax.ui.rememberHostScopeConfirm
 import com.victorious.victordrax.workflow.RunGuard
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -48,6 +51,7 @@ fun NetworkScreen(settings: Settings) {
     val engagements by db.engagements().all().collectAsState(initial = emptyList())
     val snap by store.snapshot.collectAsState(initial = null)
     val term = rememberTerminalLaunchState()
+    val hostWarn = rememberHostScopeConfirm()
 
     var engId by remember { mutableStateOf(settings.activeEngagementId) }
     val eng: Engagement? = engagements.firstOrNull { it.id == engId }
@@ -89,7 +93,7 @@ fun NetworkScreen(settings: Settings) {
                 ExposedDropdownMenu(pickerOpen, { pickerOpen = false }) {
                     engagements.forEach { e ->
                         DropdownMenuItem(
-                            text = { Text(e.name + if (e.isAuthorized) "" else " (no authorization)") },
+                            text = { Text(e.name + Authorization.menuSuffix(e)) },
                             onClick = { engId = e.id; pickerOpen = false },
                         )
                     }
@@ -128,7 +132,7 @@ fun NetworkScreen(settings: Settings) {
                     status = null
                     when (val g = NetworkCommands.guard(eng, target)) {
                         is RunGuard.Blocked -> status = g.reason
-                        RunGuard.Ok -> {
+                        RunGuard.Ok -> hostWarn.gate(target, eng?.scopeList().orEmpty()) {
                             val argv = NetworkCommands.argv(target, profile)
                             term.handle(
                                 VictorSuiteLauncher.launch(
@@ -218,6 +222,7 @@ fun NetworkScreen(settings: Settings) {
         }
     }
     InstallVictorSuiteDialog(term)
+    HostScopeConfirmDialog(hostWarn)
 
     findingDraft?.let { draft ->
         AlertDialog(

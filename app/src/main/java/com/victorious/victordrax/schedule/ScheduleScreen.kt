@@ -17,12 +17,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.tools.ToolCatalog
 import com.victorious.victordrax.ui.AppLogo
 import com.victorious.victordrax.ui.AuthorizedBanner
 import com.victorious.victordrax.ui.GradientTitle
+import com.victorious.victordrax.ui.HostScopeConfirmDialog
 import com.victorious.victordrax.ui.NeonCard
 import com.victorious.victordrax.ui.Section
+import com.victorious.victordrax.ui.rememberHostScopeConfirm
 import com.victorious.victordrax.workflow.RunGuard
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -54,6 +57,7 @@ fun ScheduleScreen(settings: Settings) {
     var minutes by remember { mutableStateOf("60") }
     var repeat by remember { mutableStateOf(Repeat.ONCE) }
     var message by remember { mutableStateOf<String?>(null) }
+    val hostWarn = rememberHostScopeConfirm()
     LaunchedEffect(kind, refId) {
         if (kind == ScheduleKind.WORKFLOW) wfCmds = refId.toLongOrNull()?.let { db.playbooks().stepsOnce(it).map { s -> s.command } } ?: emptyList()
     }
@@ -95,7 +99,7 @@ fun ScheduleScreen(settings: Settings) {
                     label = { Text("Command (must use {target})") })
             }
             Dropdown("Engagement", eng?.name ?: "Select engagement",
-                engagements.map { it.id.toString() to (it.name + if (it.isAuthorized) "" else " (no authorization)") }) { id, _ -> engId = id.toLong() }
+                engagements.map { it.id.toString() to (it.name + Authorization.menuSuffix(it)) }) { id, _ -> engId = id.toLong() }
             eng?.let { Text("Scope: " + it.scopeList().joinToString(", ").ifBlank { "(empty)" }, style = MaterialTheme.typography.bodySmall) }
             OutlinedTextField(target, { target = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Target (in scope)") })
             OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
@@ -108,17 +112,18 @@ fun ScheduleScreen(settings: Settings) {
                 RunGuard.Ok -> Text("✔ Authorized and in scope · first run ${fmt(draft.firstRunAt)}", color = MaterialTheme.colorScheme.primary)
             }
             Button({
-                scope.launch {
-                    val s = draft.copy(id = UUID.randomUUID().toString(), createdAt = System.currentTimeMillis())
-                    // Re-validate with a fresh clock right before persisting.
-                    val g = Scheduler.validate(s, db.engagements().get(s.engagementId), System.currentTimeMillis())
-                    if (g is RunGuard.Blocked) { message = g.reason; return@launch }
-                    store.upsert(s); ScheduleWork.enqueue(ctx, s); ScheduleNotifier.ensureChannel(ctx)
-                    message = "Scheduled ${s.label} for ${fmt(s.firstRunAt)}"
+                val s = draft.copy(id = UUID.randomUUID().toString(), createdAt = System.currentTimeMillis())
+                hostWarn.gate(s.target, eng?.scopeList().orEmpty()) {
+                    scope.launch {
+                        val g = Scheduler.validate(s, db.engagements().get(s.engagementId), System.currentTimeMillis())
+                        if (g is RunGuard.Blocked) { message = g.reason; return@launch }
+                        store.upsert(s); ScheduleWork.enqueue(ctx, s); ScheduleNotifier.ensureChannel(ctx)
+                        message = "Scheduled ${s.label} for ${fmt(s.firstRunAt)}"
+                    }
                 }
             }, enabled = guard == RunGuard.Ok) { Text("Schedule") }
             message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
-            Text("Runs open in VictorSuite (RUN_COMMAND). Authorization and scope are checked again when each run fires.",
+            Text("Runs open in VictorSuite (RUN_COMMAND). Authorization, the end date and scope are checked again when each run fires. A run after the end date is skipped and the schedule is paused.",
                 style = MaterialTheme.typography.bodySmall)
         }
 
@@ -139,6 +144,7 @@ fun ScheduleScreen(settings: Settings) {
             }
         }
     }
+    HostScopeConfirmDialog(hostWarn)
 }
 
 private fun fmt(t: Long) = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(t))

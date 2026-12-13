@@ -2,6 +2,7 @@ package com.victorious.victordrax.beef
 
 import com.victorious.victordrax.data.Scope
 import com.victorious.victordrax.data.Validation
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.workflow.RunGuard
 
@@ -19,10 +20,11 @@ import com.victorious.victordrax.workflow.RunGuard
  */
 object BeefGuard {
     /** Gate for connecting to / controlling the operator's BeEF server. */
-    fun guardServer(engagement: Engagement?): RunGuard = when {
-        engagement == null -> RunGuard.Blocked("Select an engagement first.")
-        !engagement.isAuthorized -> RunGuard.Blocked("The engagement has no authorization record. Record written authorization before using BeEF.")
-        else -> RunGuard.Ok
+    fun guardServer(engagement: Engagement?, now: Long = System.currentTimeMillis()): RunGuard {
+        if (engagement == null) return RunGuard.Blocked("Select an engagement first.")
+        Authorization.denial(engagement, "The engagement has no authorization record. Record written authorization before using BeEF.", now)
+            ?.let { return RunGuard.Blocked(it) }
+        return RunGuard.Ok
     }
 
     /** Gate for launching a module against a specific hooked browser. */

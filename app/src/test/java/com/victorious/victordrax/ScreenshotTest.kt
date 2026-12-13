@@ -62,7 +62,8 @@ class ScreenshotTest {
         val engId = runBlocking {
             seedBuiltIns(db)
             val id = db.engagements().insert(Engagement(name = "ACME internal pentest", client = "ACME Corp",
-                scope = "10.0.0.0/24\nlab.acme.test", authorizedBy = "Jane Doe (CISO)", authorizedDate = 1_761_800_000_000, authDocUri = "content://demo/sow.pdf"))
+                scope = "10.0.0.0/24\nlab.acme.test", authorizedBy = "Jane Doe (CISO)", authorizedDate = 1_761_800_000_000,
+                authDocUri = "content://demo/sow.pdf", authorizationEndsAt = 2_200_000_000_000L))
             db.engagements().addNote(Note(engagementId = id, text = "Kick-off call done; testing window 09:00-17:00."))
             db.findings().insert(Finding(engagementId = id, title = "Outdated OpenSSH on 10.0.0.5", severity = "HIGH",
                 cvssVector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N", evidence = "Banner shows OpenSSH 7.2.", remediation = "Upgrade OpenSSH."))

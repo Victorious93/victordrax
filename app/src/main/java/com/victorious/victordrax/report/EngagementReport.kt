@@ -7,6 +7,7 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.pdf.PdfDocument
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.db.Note
@@ -62,7 +63,14 @@ object EngagementReport {
         if (e.isAuthorized) {
             appendLine("- **Authorized by:** ${e.authorizedBy}")
             appendLine("- **Date:** ${fmt(e.authorizedDate, tz)}")
+            appendLine("- **End date:** ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}")
             appendLine("- **Document:** ${e.authDocUri}")
+            when (Authorization.status(e, d.generatedAt)) {
+                Authorization.Status.EXPIRED -> appendLine("- **Status:** Expired")
+                Authorization.Status.NEEDS_END_DATE -> appendLine("- **Status:** End date required")
+                Authorization.Status.ACTIVE -> appendLine("- **Status:** Active")
+                Authorization.Status.INCOMPLETE -> {}
+            }
         } else {
             appendLine("> ⚠ NO AUTHORIZATION RECORDED. Testing must not proceed without written permission.")
         }

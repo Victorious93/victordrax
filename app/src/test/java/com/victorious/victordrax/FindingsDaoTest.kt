@@ -35,7 +35,7 @@ class FindingsDaoTest {
     @After fun tearDown() = db.close()
 
     private suspend fun authorized() = db.engagements().insert(Engagement(name = "Lab", client = "ACME", scope = "10.0.0.0/24",
-        authorizedBy = "Jane", authorizedDate = 1, authDocUri = "content://sow"))
+        authorizedBy = "Jane", authorizedDate = 1, authDocUri = "content://sow", authorizationEndsAt = 9_000_000_000_000L))
     private suspend fun unauthorized() = db.engagements().insert(Engagement(name = "NoAuth", client = "X", scope = "10.9.9.9"))
 
     @Test fun crudRoundTripsAllFields() = runTest {
@@ -100,6 +100,18 @@ class FindingsDaoTest {
         m.query("SELECT COUNT(*) FROM tool_runs").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
     }
 
+    @Test fun migrate4to5LeavesEndDateNull() {
+        helper.createDatabase("mig5.db", 4).apply {
+            execSQL("INSERT INTO engagements (id,name,client,scope,authorizedBy,authorizedDate,authDocUri,createdAt,execSummary) VALUES (1,'Old','C','10.0.0.1','Ann',5,'content://d',0,'')")
+            close()
+        }
+        val m = helper.runMigrationsAndValidate("mig5.db", 5, true, AppDb.MIGRATION_4_5)
+        m.query("SELECT authorizationEndsAt FROM engagements WHERE id=1").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+        }
+    }
+
     @Test fun migrate3to4() {
         helper.createDatabase("mig4.db", 3).apply {
             execSQL("INSERT INTO engagements (id,name,client,scope,authorizedBy,authorizedDate,authDocUri,createdAt,execSummary) VALUES (1,'E','C','10.0.0.1','',0,'',0,'')")
@@ -110,6 +122,14 @@ class FindingsDaoTest {
         m.query("SELECT exitCode, finishedAt, outputPath FROM tool_runs WHERE id=1").use { c ->
             assertTrue(c.moveToFirst()); assertTrue(c.isNull(0)); assertEquals(0L, c.getLong(1)); assertEquals("", c.getString(2))
         }
+    }
+
+    @Test fun recordRunRefusesExpiredEngagement() = runTest {
+        val eid = authorized()
+        val e = db.engagements().get(eid)!!
+        db.engagements().update(e.copy(authorizationEndsAt = 500L))
+        now = 1_000L
+        assertNull(repo.recordRun(eid, "nmap", "nmap 10.0.0.5"))
     }
 
     @Test fun attachOutputParsesAndStores() = runTest {

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.findings.FindingsRepo
@@ -109,7 +110,7 @@ fun MitmScreen(settings: Settings) {
                 ExposedDropdownMenu(pickerOpen, { pickerOpen = false }) {
                     engagements.forEach { e ->
                         DropdownMenuItem(
-                            text = { Text(e.name + if (e.isAuthorized) "" else " (no authorization)") },
+                            text = { Text(e.name + Authorization.menuSuffix(e)) },
                             onClick = { engId = e.id; pickerOpen = false },
                         )
                     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.db.AppDb
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.data.SettingsRepo
@@ -35,12 +36,18 @@ private fun activeEngagement(settings: Settings): State<Engagement?> {
 
 @Composable
 private fun EngagementBar(e: Engagement?) {
+    val denial = e?.let { Authorization.denial(it, "Active engagement \"${it.name}\" has no complete authorization on record.") }
     val (text, color) = when {
         e == null -> "No active engagement selected — pick one under Engage before running tools." to MaterialTheme.colorScheme.error
-        !e.isAuthorized -> "Active engagement \"${e.name}\" has no complete authorization on record." to MaterialTheme.colorScheme.secondary
-        else -> "Active engagement: ${e.name} · ${e.scopeList().size} in-scope target(s)" to MaterialTheme.colorScheme.primary
+        denial != null -> denial to MaterialTheme.colorScheme.secondary
+        else -> "Active engagement: ${e.name} · authorized through ${Authorization.endDateLabel(e.authorizationEndsAt)}" to MaterialTheme.colorScheme.primary
     }
     Text(text, color = color, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 4.dp))
+}
+
+private fun denyRun(e: Engagement?, unauthorized: String): String? = when {
+    e == null -> "Select an active engagement first."
+    else -> Authorization.denial(e, unauthorized)
 }
 
 private fun requestArgv(ctx: android.content.Context, settings: Settings, argv: List<String>, title: String) =
@@ -55,6 +62,7 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
     val engagement by activeEngagement(settings)
     val values = remember(spec.id) { mutableStateMapOf<String, String>().apply { putAll(spec.defaults()) } }
     val term = rememberTerminalLaunchState()
+    val hostWarn = rememberHostScopeConfirm()
     var error by remember { mutableStateOf<String?>(null) }
 
     val scopeList = engagement?.scopeList() ?: emptyList()
@@ -87,11 +95,16 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
         Button(onClick = {
             error = null
             val e = engagement
+            val denial = denyRun(e, "The active engagement has no authorization on record.")
             when {
-                e == null -> error = "Select an active engagement first."
-                !e.isAuthorized -> error = "The active engagement has no authorization on record."
+                denial != null -> error = denial
                 result is BuildResult.Err -> error = result.message
-                result is BuildResult.Ok -> term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, result.argv, spec.name)))
+                result is BuildResult.Ok -> {
+                    val target = spec.fields.firstOrNull { it.isTarget }?.let { values[it.key] }.orEmpty()
+                    hostWarn.gate(target, e!!.scopeList()) {
+                        term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, result.argv, spec.name)))
+                    }
+                }
             }
         }, enabled = preview != null) {
             Icon(Icons.Default.Terminal, null); Spacer(Modifier.width(6.dp)); Text("Run in VictorSuite")
@@ -102,6 +115,7 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
         if (spec.parseOutput) NmapResults()
     }
     InstallVictorSuiteDialog(term)
+    HostScopeConfirmDialog(hostWarn)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,6 +176,7 @@ private fun NmapResults() {
 fun MetasploitScreen(settings: Settings, repo: SettingsRepo) {
     val ctx = LocalContext.current
     val engagement by activeEngagement(settings)
+    val hostWarn = rememberHostScopeConfirm()
     var module by remember { mutableStateOf("auxiliary/scanner/ssh/ssh_version") }
     var rhosts by remember { mutableStateOf("") }
     var rport by remember { mutableStateOf("") }
@@ -205,11 +220,13 @@ fun MetasploitScreen(settings: Settings, repo: SettingsRepo) {
         Button(onClick = {
             error = null
             val e = engagement
+            val denial = denyRun(e, "The active engagement has no authorization on record.")
             when {
-                e == null -> error = "Select an active engagement first."
-                !e.isAuthorized -> error = "The active engagement has no authorization on record."
+                denial != null -> error = denial
                 built is MsfResource.Result.Err -> error = built.message
-                built is MsfResource.Result.Ok -> term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, built.argv, "Metasploit")))
+                built is MsfResource.Result.Ok -> hostWarn.gate(rhosts, e!!.scopeList()) {
+                    term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, built.argv, "Metasploit")))
+                }
             }
         }, enabled = built is MsfResource.Result.Ok) {
             Icon(Icons.Default.Terminal, null); Spacer(Modifier.width(6.dp)); Text("Launch msfconsole")
@@ -220,6 +237,7 @@ fun MetasploitScreen(settings: Settings, repo: SettingsRepo) {
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
     }
     InstallVictorSuiteDialog(term)
+    HostScopeConfirmDialog(hostWarn)
 }
 
 @Composable
@@ -248,7 +266,13 @@ fun LaunchOnlyScreen(id: String, settings: Settings) {
                     val e = engagement
                     when {
                         e == null -> error = "Select an active engagement first."
-                        !e.isAuthorized -> error = "The active engagement has no authorization on record."
+                        else -> {
+                            val denial = Authorization.denial(e, "The active engagement has no authorization on record.")
+                            if (denial != null) error = denial
+                        }
+                    }
+                    if (error != null) return@Button
+                    when {
                         opt.command == null -> term.handle(VictorSuiteLauncher.launch(ctx,
                             requestArgv(ctx, settings, listOf("dumpcap", "-D"), spec.name + " (list interfaces)")))
                         else -> term.handle(VictorSuiteLauncher.launch(ctx,

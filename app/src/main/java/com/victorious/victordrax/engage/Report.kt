@@ -2,6 +2,7 @@ package com.victorious.victordrax.engage
 
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Note
 import java.io.OutputStream
@@ -24,7 +25,10 @@ object Report {
         if (e.isAuthorized) {
             appendLine("- **Authorized by:** ${e.authorizedBy}")
             appendLine("- **Date:** ${fmt(e.authorizedDate, tz)}")
+            appendLine("- **End date:** ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}")
             appendLine("- **Document:** ${e.authDocUri}")
+            if (Authorization.status(e, System.currentTimeMillis()) == Authorization.Status.EXPIRED)
+                appendLine("- **Status:** Expired")
         } else {
             appendLine("> ⚠ NO AUTHORIZATION RECORDED. Testing must not proceed without written permission.")
         }

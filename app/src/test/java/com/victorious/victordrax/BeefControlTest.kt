@@ -17,6 +17,7 @@ class BeefControlTest {
         id = 1, name = "E", client = "C", scope = scope,
         authorizedBy = if (auth) "CISO" else "", authorizedDate = if (auth) 1L else 0L,
         authDocUri = if (auth) "content://doc" else "",
+        authorizationEndsAt = if (auth) 9_000_000_000_000L else null,
     )
     private fun hook(domain: String) = HookedBrowser("s", true, "", "FF", "1", "Linux", "", domain, "https://$domain/")
 

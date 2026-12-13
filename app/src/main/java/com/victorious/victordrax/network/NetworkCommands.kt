@@ -1,6 +1,7 @@
 package com.victorious.victordrax.network
 
 import com.victorious.victordrax.data.Scope
+import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.workflow.RunGuard
 
@@ -32,9 +33,10 @@ object NetworkCommands {
         argv(target, profile, xmlPath).joinToString(" ")
 
     /** Same engagement + scope rules as Playbooks.guard for a single {target}. */
-    fun guard(engagement: Engagement?, target: String): RunGuard {
+    fun guard(engagement: Engagement?, target: String, now: Long = System.currentTimeMillis()): RunGuard {
         if (engagement == null) return RunGuard.Blocked("Select an engagement first.")
-        if (!engagement.isAuthorized) return RunGuard.Blocked("The engagement has no authorization record. Record written authorization before scanning.")
+        Authorization.denial(engagement, "The engagement has no authorization record. Record written authorization before scanning.", now)
+            ?.let { return RunGuard.Blocked(it) }
         val t = target.trim()
         if (t.isBlank()) return RunGuard.Blocked("Provide a target.")
         if (!Scope.isValidTarget(t) && !Scope.isCidr(t) && Scope.hostOf(t).isBlank()) {
