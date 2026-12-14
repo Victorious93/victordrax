@@ -24,6 +24,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | `pairing/` | Shizuku wireless-debugging pairing helper |
 | `backup/` | Encrypted backup and restore (AES-256-GCM, PBKDF2-HMAC-SHA256, 210k iterations) |
 | `dash/`, `widget/`, `manual/`, `ui/` | Dashboard, home-screen widgets, in-app Markdown manual, theme and components |
+| `diag/` | Read-only self-check: pass / warn / fail for this phone, and a Markdown report |
 
 ## Run path
 

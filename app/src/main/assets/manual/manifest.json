@@ -16,6 +16,7 @@
     { "id": "vnc", "title": "VNC desktop", "section": "Tools", "summary": "Start the chroot VNC server and open the Linux desktop for heavy GUI tools.", "keywords": ["vnc", "desktop", "gui", "x11", "display", "viewer"], "route": "desktop" },
     { "id": "backup", "title": "Backup & restore", "section": "Setup", "summary": "Export and import an encrypted backup of your VictorDrax data.", "keywords": ["backup", "restore", "encrypted", "export", "import", "passphrase"], "route": "backup" },
     { "id": "installer", "title": "Installer & rootfs", "section": "Setup", "summary": "Install the official ANDRAX-NG Portable core from a .tar.xz.cpt in Download, or paste a rootfs URL.", "keywords": ["install", "rootfs", "download", "extract", "chroot", "environment", "portable", "cpt", "busybox", "toybox"], "route": "install" },
+    { "id": "self-check", "title": "Self-check", "section": "Setup", "summary": "Read-only device checks before the first rooted-phone test: root, VictorSuite, the core, storage and nmap.", "keywords": ["self-check", "diagnostic", "device", "report", "busybox", "nmap", "storage"], "route": "selfcheck" },
     { "id": "troubleshooting", "title": "Troubleshooting & FAQ", "section": "Help", "summary": "Common problems: terminal not launching, Shizuku not granted, chroot errors, missing PATH.", "keywords": ["troubleshoot", "faq", "error", "problem", "help", "fix"], "route": null }
   ]
 }

@@ -31,6 +31,14 @@ object PortableCore {
         "/system/xbin/busybox",
         "/system/bin/busybox",
     )
+
+    /** Paths [com.victorious.victordrax.install.ToolboxProbe] and self-check both stat. */
+    val TOOLBOX_PATHS = BUSYBOX_CANDIDATES + listOf(
+        "/system/bin/toybox",
+        "/system/bin/tar",
+        VICTOR_SUITE_TAR,
+        VICTOR_SUITE_XZ,
+    )
     val DOWNLOAD_DIRS = listOf("/storage/emulated/0/Download", "/sdcard/Download")
 
     const val MISSING =

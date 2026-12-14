@@ -32,6 +32,7 @@ import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.data.SettingsRepo
 import com.victorious.victordrax.data.Validation
 import com.victorious.victordrax.desktop.DesktopScreen
+import com.victorious.victordrax.diag.SelfCheckScreen
 import com.victorious.victordrax.engage.EngagementDetailScreen
 import com.victorious.victordrax.engage.EngagementListScreen
 import com.victorious.victordrax.install.InstallScreen
@@ -124,7 +125,7 @@ fun AppShell(settings: Settings, repo: SettingsRepo, prefs: Prefs, pendingRoute:
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true; popUpTo("dashboard") { saveState = true }; restoreState = true }
     LaunchedEffect(pendingRoute.value) { pendingRoute.value?.let { go(it); pendingRoute.value = null } }
     val selected = primaryDests.firstOrNull { current?.startsWith(it.route) == true }?.route
-?: if (current in listOf("install", "desktop", "settings", "about", "workflows", "packages", "backup", "beef", "payload", "manual", "mitm", "network", "schedules", "wireless") || current?.startsWith("playbook/") == true) "more" else if (current?.startsWith("tool/") == true) "tools"
+?: if (current in listOf("install", "desktop", "settings", "about", "workflows", "packages", "backup", "beef", "payload", "manual", "mitm", "network", "schedules", "wireless", "selfcheck") || current?.startsWith("playbook/") == true) "more" else if (current?.startsWith("tool/") == true) "tools"
         else if (current?.startsWith("engagement/") == true || current?.startsWith("scan/") == true) "engagements" else null
 
     BoxWithConstraints {
@@ -194,7 +195,10 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
         composable("more") { MoreScreen(go) }
         composable("install") { InstallScreen(settings, repo) }
         composable("desktop") { DesktopScreen(settings) }
-        composable("settings") { SettingsScreen(settings, repo, prefs) { nav.navigate("wireless") } }
+        composable("settings") {
+            SettingsScreen(settings, repo, prefs, openSelfCheck = { nav.navigate("selfcheck") }) { nav.navigate("wireless") }
+        }
+        composable("selfcheck") { SelfCheckScreen(settings) }
         composable("about") { AboutScreen() }
         composable("schedules") { com.victorious.victordrax.schedule.ScheduleScreen(settings) }
         composable("wireless") { com.victorious.victordrax.pairing.WirelessPairingScreen() }
@@ -206,7 +210,7 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
 fun MoreScreen(go: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GradientTitle("More")
-        listOf(Triple("Workflows", Icons.Default.PlaylistPlay, "workflows"), Triple("Scan scheduler", Icons.Default.Schedule, "schedules"), Triple("Packages (afos-ng)", Icons.Default.Inventory, "packages"),
+        listOf(Triple("Self-check", Icons.Default.HealthAndSafety, "selfcheck"), Triple("Workflows", Icons.Default.PlaylistPlay, "workflows"), Triple("Scan scheduler", Icons.Default.Schedule, "schedules"), Triple("Packages (afos-ng)", Icons.Default.Inventory, "packages"),
             Triple("Install environment", Icons.Default.Download, "install"), Triple("Desktop (VNC)", Icons.Default.DesktopWindows, "desktop"),
             Triple("Backup & restore", Icons.Default.Lock, "backup"),
             Triple("BeEF-XSS control panel", Icons.Default.BugReport, "beef"),
@@ -220,7 +224,13 @@ Triple("Payload & listener builder", Icons.Default.Memory, "payload"),
 }
 
 @Composable
-fun SettingsScreen(settings: Settings, repo: SettingsRepo, prefs: Prefs, openWireless: () -> Unit = {}) {
+fun SettingsScreen(
+    settings: Settings,
+    repo: SettingsRepo,
+    prefs: Prefs,
+    openSelfCheck: () -> Unit = {},
+    openWireless: () -> Unit = {},
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var path by remember(settings.installPath) { mutableStateOf(settings.installPath) }
@@ -236,6 +246,14 @@ fun SettingsScreen(settings: Settings, repo: SettingsRepo, prefs: Prefs, openWir
     val snap = remember(settings.privilegeMode, shizukuStatus) { Privilege.snapshot(ctx, settings.privilegeMode) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle("Settings")
+        Section("Self-check") {
+            Text(
+                "Read-only checks for this phone: Android, root or Shizuku, VictorSuite, the ANDRAX-NG core, " +
+                    "BusyBox, the root module, storage, schedules and nmap. Nothing is scanned and nothing is changed.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(openSelfCheck, Modifier.padding(top = 8.dp)) { Text("Open self-check") }
+        }
         Section("Theme") {
             AppTheme.entries.forEach { t ->
                 Row { RadioButton(settings.theme == t, { scope.launch { repo.setTheme(t) } }); Text(t.label, Modifier.padding(top = 12.dp)) }

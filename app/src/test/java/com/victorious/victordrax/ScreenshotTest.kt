@@ -96,6 +96,7 @@ class ScreenshotTest {
             "09_scan_table" to "scan/$scanId", "10_workflows" to "workflows", "11_playbook" to "playbook/$pbId",
             "12_packages_afos" to "packages", "13_backup" to "backup", "14_more" to "more", "15_install" to "install",
             "16_desktop" to "desktop", "17_settings" to "settings", "18_about" to "about",
+            "19_self_check" to "selfcheck",
         )
         for ((name, r) in routes) { route.value = r; shot(dir, name) }
     }

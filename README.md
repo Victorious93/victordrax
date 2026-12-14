@@ -26,6 +26,7 @@ An Android app (Kotlin + Jetpack Compose) for setting up and driving the **ANDRA
 ## Features
 
 - **Status and install:** shows root (`su`) detection, CPU architecture and free storage, and installs an official ANDRAX-NG Portable `*.tar.xz.cpt` from Download via VictorSuite (BusyBox is detected, not bundled). See [docs/install-core.md](docs/install-core.md). *Fully automatic download of ANDRAX-NG is **Planned**.*
+- **Self-check:** More → Self-check (also Settings) runs read-only device checks and copies a Markdown report. The first rooted-phone checklist is [docs/device-test.md](docs/device-test.md).
 - **Engagements and scope:** authorization on record (who, date, signed document, and an end date), scope validation, a warning when a hostname resolves outside the IP/CIDR scope, and an argv-safe command launcher. Runs stop, and schedules pause, after the end date.
 - **Kali Top 10 tool screens:** forms for Nmap, sqlmap, THC Hydra, John the Ripper, Aircrack-ng and OWASP ZAP; a Metasploit resource builder; launch-only Burp Suite, Maltego and Wireshark in the VNC desktop. See [docs/top10-tools.md](docs/top10-tools.md).
 - **Scan viewer and network discovery:** import nmap XML (`-oX`, XXE-hardened), grepable (`-oG`), JSON or CSV; sortable, filterable tables and host cards with one-tap "create finding".
@@ -62,7 +63,7 @@ recorded as a tool run and its output captured (see *Run output capture*).
 
 ## Screenshots
 
-Rendered headlessly with Robolectric (not on a device). All 19 screens are in [`docs/screenshots/`](docs/screenshots/).
+Rendered headlessly with Robolectric (not on a device). Shots of the main screens are in [`docs/screenshots/`](docs/screenshots/).
 
 <p align="center">
   <img src="docs/screenshots/01_dashboard.png" width="150" alt="Dashboard"/>

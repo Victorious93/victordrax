@@ -31,3 +31,5 @@ You can paste an https rootfs URL and its SHA-256. No mirror is built in. That p
 Change it in **Settings → Install path** before installing. Uninstall before changing it. Paths are validated.
 
 Unpack and chroot need a real device with uid 0 and VictorSuite.
+
+After install, open **More → Self-check**. It reports the core marker, BusyBox, and whether nmap answers `nmap -V`. The first-phone checklist, with a place to record pass or fail, is `docs/device-test.md` in the VictorDrax repository.

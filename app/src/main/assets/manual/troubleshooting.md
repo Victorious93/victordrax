@@ -18,5 +18,8 @@ Expected — VictorSuite sessions are interactive and do not send stdout back, s
 ## rish not found
 Export `rish` and `rish_shizuku.dex` into VictorSuite's `bin`, and point `rish` at the `com.termux` package.
 
+## Self-check shows Warn or Fail
+Open **More → Self-check** (also **Settings → Open self-check**). Each row has a short fix. **Copy report** puts a Markdown summary on the clipboard. That summary has the device model and versions. It does not include engagement names, authorization documents, or scan output. The written checklist is `docs/device-test.md` in the repository.
+
 ## Reset the legal notice
 **Settings → Legal → Reset acceptance** re-shows it on next launch.

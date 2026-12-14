@@ -16,7 +16,7 @@ class ManualTest {
         listOf(
             "getting-started", "legal", "engagements", "privileges", "shizuku-wireless",
             "terminal", "tools", "findings", "reports", "scheduler", "beef", "afos",
-            "vnc", "backup", "installer", "troubleshooting",
+            "vnc", "backup", "installer", "troubleshooting", "self-check",
         ).forEach { assertTrue("missing topic $it", it in ids) }
     }
 
@@ -60,7 +60,7 @@ class ManualTest {
     @Test fun deepLinkRoutesAreKnown() {
         val known = setOf(
             "dashboard", "tools", "terminal", "engagements", "settings", "about",
-            "schedules", "wireless", "beef", "packages", "desktop", "backup", "install",
+            "schedules", "wireless", "beef", "packages", "desktop", "backup", "install", "selfcheck",
         )
         topics.mapNotNull { it.route }.forEach { assertTrue("unknown route $it", it in known) }
     }
