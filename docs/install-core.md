@@ -81,4 +81,4 @@ This repository only links the page.
 
 Unit tests cover path checks, Download selection, toolbox classification, and the unpack script.
 They do not extract a real `*.tar.xz.cpt`. On a device you still need VictorSuite, uid 0, and a
-core file you downloaded from SNAKE Security.
+core file you downloaded from SNAKE Security. The first-phone checklist is [device-test.md](device-test.md).

@@ -5,6 +5,8 @@ phone with ANDRAX-NG installed.
 
 ## D1 — Prove it on a device
 
+Checklist: [docs/device-test.md](docs/device-test.md). More → Self-check is the read-only first step.
+
 - [ ] Install the debug APK and root module on a rooted test phone with ANDRAX-NG, and run one engagement end to
       end: authorize, scope, Nmap scan, import, finding, report. Record what works.
 - [ ] Confirm run output capture works with the real storage permissions of both apps.

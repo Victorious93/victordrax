@@ -10,13 +10,6 @@ object ToolboxProbe {
 
     fun report(): PortableCore.Report = PortableCore.classify(existing())
 
-    private fun existing(): Set<String> {
-        val candidates = PortableCore.BUSYBOX_CANDIDATES + listOf(
-            "/system/bin/toybox",
-            "/system/bin/tar",
-            PortableCore.VICTOR_SUITE_TAR,
-            PortableCore.VICTOR_SUITE_XZ,
-        )
-        return candidates.filter { path -> runCatching { File(path).exists() }.getOrDefault(false) }.toSet()
-    }
+    fun existing(): Set<String> =
+        PortableCore.TOOLBOX_PATHS.filter { path -> runCatching { File(path).exists() }.getOrDefault(false) }.toSet()
 }
