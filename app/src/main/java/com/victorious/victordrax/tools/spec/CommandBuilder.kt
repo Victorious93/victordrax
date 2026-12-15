@@ -27,14 +27,19 @@ object CommandBuilder {
     // Generic free-text: printable, but no characters that could change shell word-splitting intent.
     private val SHELL_META = Regex("[\\s'\";`$<>|&(){}\\[\\]!*\\\\]")
 
+    /** Hostname, IPv4, IPv6, or a CIDR of either family. Colons in an address are not shell metacharacters here; argv escaping is done once by the launcher. */
+    private fun validHost(v: String): Boolean = HOST.matches(v) || Scope.isIpv6(v) || Scope.isCidr(v)
+
+    private fun validUrlHost(host: String): Boolean = HOST.matches(host) || Scope.isIpv6(host)
+
     private fun validate(f: FieldSpec, raw: String): String? {
         val v = raw.trim()
         if (CONTROL.containsMatchIn(v)) return "${f.label}: control characters are not allowed"
         return when (f.kind) {
-            ValueKind.HOST -> if (HOST.matches(v)) null else "${f.label}: not a valid host or IP"
+            ValueKind.HOST -> if (validHost(v)) null else "${f.label}: not a valid host or IP"
             ValueKind.URL -> when {
                 !(v.startsWith("http://") || v.startsWith("https://")) -> "${f.label}: must be an http(s) URL"
-                !HOST.matches(Scope.hostOf(v)) -> "${f.label}: URL host is not valid"
+                !validUrlHost(Scope.hostOf(v)) -> "${f.label}: URL host is not valid"
                 v.any { it == '\'' || it == '"' || it == '`' || it == '\\' || it == ' ' } -> "${f.label}: URL has unsupported characters"
                 else -> null
             }

@@ -18,6 +18,13 @@ Checklist: [docs/device-test.md](docs/device-test.md). More → Self-check is th
       the end date.
 - [x] Note in the UI that hostname scope entries are matched by name: a hostname in scope can resolve to an address
       outside the authorized range. Consider resolving and re-checking IPs before a scan.
+- [x] Accept IPv6 addresses and IPv6 CIDR in scope. Entries are validated and stored in compressed form, and the
+      in-scope test covers both address families.
+- [x] Re-check a hostname when a tool or workflow run starts, not only on the scope screen. Resolve it (IPv4 and
+      IPv6) and, if an address is outside the engagement's IP/CIDR entries, warn and require confirmation. A
+      scheduled run that resolves to a new outside address is held and the operator is told, rather than started.
+- [x] Flag hosts in an imported scan (including Nmap) that are outside the engagement scope, show them in the
+      import UI, and require confirmation before saving one as a finding.
 
 ## D3 — Planned features
 

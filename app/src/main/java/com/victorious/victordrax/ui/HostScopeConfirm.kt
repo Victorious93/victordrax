@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.victorious.victordrax.data.Inet4Resolver
+import com.victorious.victordrax.data.HostAddressResolver
 import com.victorious.victordrax.data.ScopeAddressWarning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,41 +21,56 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Resolves a hostname target off the main thread and, when an address sits outside the
- * engagement's IP/CIDR scope, asks the operator to confirm. Confirm continues the scan.
+ * Re-checks a hostname at run launch. Resolves it off the main thread (IPv4 and IPv6) and, when an
+ * address sits outside the engagement's IP/CIDR scope, asks the operator to confirm. Confirm
+ * continues the run. Cancel leaves it unstarted. This does not silently block.
  */
 class HostScopeConfirmState(private val scope: CoroutineScope) {
     var message by mutableStateOf<String?>(null)
         private set
-    private var proceed: (() -> Unit)? = null
+    private var proceed: ((List<String>) -> Unit)? = null
+    private var pendingOutside: List<String> = emptyList()
 
+    /** Continue with no extra data when the address is in range, or after the operator confirms. */
     fun gate(target: String, scopeEntries: List<String>, action: () -> Unit) {
+        gateConfirmed(target, scopeEntries) { action() }
+    }
+
+    /**
+     * Same check. [action] receives the canonical addresses that were outside scope and confirmed,
+     * or an empty list when nothing was outside.
+     */
+    fun gateConfirmed(target: String, scopeEntries: List<String>, action: (List<String>) -> Unit) {
         if (target.isBlank()) {
-            action()
+            action(emptyList())
             return
         }
         scope.launch {
-            val msg = withContext(Dispatchers.IO) {
-                ScopeAddressWarning.warnForTarget(target, scopeEntries, Inet4Resolver::resolve)
+            val assessed = withContext(Dispatchers.IO) {
+                ScopeAddressWarning.assess(target, scopeEntries, HostAddressResolver::resolve)
             }
-            if (msg == null) action()
+            if (assessed == null) action(emptyList())
             else {
+                pendingOutside = assessed.outside
                 proceed = action
-                message = msg
+                message = assessed.message
             }
         }
     }
 
     fun confirm() {
         val action = proceed
+        val outside = pendingOutside
         message = null
         proceed = null
-        action?.invoke()
+        pendingOutside = emptyList()
+        action?.invoke(outside)
     }
 
     fun dismiss() {
         message = null
         proceed = null
+        pendingOutside = emptyList()
     }
 }
 

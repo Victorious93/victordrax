@@ -46,6 +46,30 @@ class ScopeAddressWarningTest {
         assertNull(ScopeAddressWarning.warnForTarget("host.example.com", listOf("192.168.1.9")) { listOf("192.168.1.9") })
     }
 
+    @Test fun ipv6ResolutionUsesAFakeResolver() {
+        val scope = listOf("example.com", "2001:db8::/32", "10.0.0.0/24")
+        val fake = mapOf(
+            "db.example.com" to listOf("2001:DB8::5", "10.0.0.5"),
+            "edge.example.com" to listOf("2001:db8::8", "2001:db9::1"),
+        )
+        assertNull(ScopeAddressWarning.warnForTarget("db.example.com", scope) { fake[it].orEmpty() })
+        val msg = ScopeAddressWarning.warnForTarget("https://edge.example.com/a", scope) { fake[it].orEmpty() }
+        assertTrue(msg!!.contains("2001:db9::1"))
+        assertFalse(msg.contains("2001:db8::8"))
+        val assessed = ScopeAddressWarning.assess("edge.example.com", scope) { fake[it].orEmpty() }
+        assertEquals(listOf("2001:db9::1"), assessed!!.outside)
+    }
+
+    @Test fun confirmedOutsideAddressDoesNotHoldALaterRun() {
+        val scope = listOf("10.0.0.0/24")
+        val resolved = listOf("8.8.8.8", "10.0.0.4")
+        assertNull(ScopeAddressWarning.holdReason("lab.example.com", scope, resolved, listOf("8.8.8.8")))
+        val fresh = ScopeAddressWarning.holdReason("lab.example.com", scope, listOf("8.8.8.8", "2001:db8::9"), listOf("8.8.8.8"))
+        assertTrue(fresh!!.contains("2001:db8::9"))
+        assertFalse(fresh.contains("8.8.8.8"))
+        assertNull(ScopeAddressWarning.holdReason("10.0.0.4", scope, listOf("9.9.9.9"), emptyList()))
+    }
+
     @Test fun ipTargetsAreNotResolvedAndFailuresDoNotBlock() {
         var called = false
         assertNull(ScopeAddressWarning.warnForTarget("10.0.0.5", listOf("10.0.0.0/24")) {

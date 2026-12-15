@@ -29,6 +29,15 @@ class CommandBuilderTest {
         assertFalse(a.contains("-sC"))
     }
     @Test fun nmapScopeRefused() { err("nmap", mapOf("target" to "8.8.8.8")) }
+    @Test fun nmapIpv6InScope() {
+        val spec = ToolSpecs.byId("nmap")!!
+        val scope6 = listOf("2001:db8::/32")
+        val ok = CommandBuilder.build(spec, spec.defaults() + mapOf("target" to "2001:db8::5"), scope6)
+        assertTrue(ok is BuildResult.Ok)
+        assertEquals("2001:db8::5", (ok as BuildResult.Ok).argv.last())
+        val bad = CommandBuilder.build(spec, spec.defaults() + mapOf("target" to "2001:db9::1"), scope6)
+        assertTrue(bad is BuildResult.Err)
+    }
     @Test fun nmapRequiresTarget() { err("nmap", mapOf("target" to "")) }
     @Test fun nmapInjectionRejected() {
         err("nmap", mapOf("target" to "10.0.0.5;rm -rf /"))

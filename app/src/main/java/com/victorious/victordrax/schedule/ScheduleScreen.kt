@@ -113,17 +113,18 @@ fun ScheduleScreen(settings: Settings) {
             }
             Button({
                 val s = draft.copy(id = UUID.randomUUID().toString(), createdAt = System.currentTimeMillis())
-                hostWarn.gate(s.target, eng?.scopeList().orEmpty()) {
+                hostWarn.gateConfirmed(s.target, eng?.scopeList().orEmpty()) { outside ->
                     scope.launch {
                         val g = Scheduler.validate(s, db.engagements().get(s.engagementId), System.currentTimeMillis())
                         if (g is RunGuard.Blocked) { message = g.reason; return@launch }
-                        store.upsert(s); ScheduleWork.enqueue(ctx, s); ScheduleNotifier.ensureChannel(ctx)
-                        message = "Scheduled ${s.label} for ${fmt(s.firstRunAt)}"
+                        val saved = s.copy(confirmedOutsideIps = outside)
+                        store.upsert(saved); ScheduleWork.enqueue(ctx, saved); ScheduleNotifier.ensureChannel(ctx)
+                        message = "Scheduled ${saved.label} for ${fmt(saved.firstRunAt)}"
                     }
                 }
             }, enabled = guard == RunGuard.Ok) { Text("Schedule") }
             message?.let { Text(it, color = MaterialTheme.colorScheme.secondary) }
-            Text("Runs open in VictorSuite (RUN_COMMAND). Authorization, the end date and scope are checked again when each run fires. A run after the end date is skipped and the schedule is paused.",
+            Text("Runs open in VictorSuite (RUN_COMMAND). Authorization, the end date and scope are checked again when each run fires. A hostname is resolved again at that moment. If a resolved address is outside the IP and CIDR scope and you have not confirmed it, the run is not started and the schedule is paused. A run after the end date is skipped and the schedule is paused.",
                 style = MaterialTheme.typography.bodySmall)
         }
 

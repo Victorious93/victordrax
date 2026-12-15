@@ -22,13 +22,18 @@ Once the end date has passed, the engagement shows **Expired**. Tool runs, workf
 ## Scope entries
 Scope defines the targets you are allowed to touch. A scope line can be:
 
-- an exact host or IPv4 address — `example.com`, `10.0.0.5`
+- an exact host, IPv4 address or IPv6 address — `example.com`, `10.0.0.5`, `2001:db8::1`
 - a domain (matches it and any sub-domain) — `example.com` matches `api.example.com`
 - a wildcard domain — `*.example.com`
-- an IPv4 CIDR range — `10.0.0.0/24`
+- an IPv4 or IPv6 CIDR range — `10.0.0.0/24`, `2001:db8::/32`
+
+IPv6 lines are checked and stored in compressed lowercase form. An IPv6 CIDR is stored as the network address of that prefix. IPv4 and IPv6 do not match each other. A line that is not a hostname, wildcard, address or CIDR is rejected when you save.
 
 ## Hostnames and addresses
-Hostname scope entries are matched by name and may resolve to addresses outside the authorized range. Before a scan of a hostname, VictorDrax resolves it and warns when a resolved address is outside the engagement's IP and CIDR entries. The warning asks you to confirm. It does not block a test you choose to continue.
+Hostname scope entries are matched by name and may resolve to addresses outside the authorized range. When a tool or workflow run starts against a hostname, VictorDrax resolves it again (IPv4 and IPv6) and warns when a resolved address is outside the engagement's IP and CIDR entries. The warning asks you to confirm. It does not block a test you choose to continue. The same check runs when you schedule a scan. If a later run resolves to an address you have not confirmed, that run is not started and the schedule is paused.
 
 ## In-scope checks
-Before any tool, scan, workflow or scheduled run executes, VictorDrax checks the target against the engagement's scope. IPv4 targets match an exact IP or a containing CIDR; hostnames match exactly or as a subdomain; wildcard entries match strict subdomains. Anything out of scope is refused.
+Before any tool, scan, workflow or scheduled run executes, VictorDrax checks the target against the engagement's scope. IPv4 and IPv6 targets match an exact address or a containing CIDR of the same family; hostnames match exactly or as a subdomain; wildcard entries match strict subdomains. Anything out of scope is refused.
+
+## Imported results
+Scan import (nmap XML, grepable, JSON or CSV) and the network-discovery import flag any host whose address is outside the engagement scope. A name that is in scope does not hide an address that is not. Those hosts stay visible and are marked **outside scope**. They are not saved as findings unless you confirm that one host.

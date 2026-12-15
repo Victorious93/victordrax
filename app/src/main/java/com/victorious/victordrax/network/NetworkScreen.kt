@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
@@ -61,9 +62,17 @@ fun NetworkScreen(settings: Settings) {
     var filter by remember { mutableStateOf(HostFilter()) }
     var status by remember { mutableStateOf<String?>(null) }
     var findingDraft by remember { mutableStateOf<Finding?>(null) }
+    var findingNeedsConfirm by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val guard = NetworkCommands.guard(eng, target)
+    val scopeEntries = eng?.scopeList().orEmpty()
+    val outsideHosts = remember(snap, scopeEntries) {
+        ImportScope.outsideHosts(
+            (snap?.hosts ?: emptyList()).map { ImportScope.Host(it.address, it.hostname) },
+            scopeEntries,
+        )
+    }
     val hosts = remember(snap, filter) { HostLogic.apply(snap?.hosts ?: emptyList(), filter) }
 
     val importXml = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -153,7 +162,7 @@ fun NetworkScreen(settings: Settings) {
 
         Section("Import results") {
             Text(
-                "VictorSuite sessions are interactive — paste the nmap -oX XML here, or import the file. Results stay in this dashboard (not tool_runs).",
+                "VictorSuite sessions are interactive — paste the nmap -oX XML here, or import the file. Results stay in this dashboard (not tool_runs). Hosts outside the engagement scope are flagged and are not saved as findings unless you confirm.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
@@ -180,6 +189,9 @@ fun NetworkScreen(settings: Settings) {
                     "Target ${s.target} · scanned ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(s.scannedAt))}",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                ImportScope.outsideMessage(outsideHosts)?.let {
+                    Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                }
                 OutlinedTextField(
                     filter.text, { filter = filter.copy(text = it) }, Modifier.fillMaxWidth(),
                     singleLine = true, label = { Text("Filter text") },
@@ -204,16 +216,21 @@ fun NetworkScreen(settings: Settings) {
                 Spacer(Modifier.height(8.dp))
                 if (hosts.isEmpty()) Text("No hosts match the filter.", style = MaterialTheme.typography.bodySmall)
                 hosts.forEach { h ->
+                    val out = ImportScope.findingGate(h.address, h.hostname, scopeEntries) == ImportScope.FindingGate.CONFIRM
                     HostCard(
                         host = h,
                         expanded = h.address in expanded,
+                        outOfScope = out,
                         onToggle = {
                             expanded = if (h.address in expanded) expanded - h.address else expanded + h.address
                         },
                         onFinding = { port ->
                             val e = eng
                             if (e == null || !e.isAuthorized) status = "Select an authorized engagement to create a finding."
-                            else findingDraft = HostLogic.draftFinding(e.id, h, port)
+                            else {
+                                findingNeedsConfirm = out
+                                findingDraft = HostLogic.draftFinding(e.id, h, port)
+                            }
                         },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -226,10 +243,18 @@ fun NetworkScreen(settings: Settings) {
 
     findingDraft?.let { draft ->
         AlertDialog(
-            onDismissRequest = { findingDraft = null },
+            onDismissRequest = { findingDraft = null; findingNeedsConfirm = false },
             title = { Text("Create finding") },
             text = {
                 Column {
+                    if (findingNeedsConfirm) {
+                        Text(
+                            "This host is outside the engagement scope. It is not added unless you confirm. Save it only if your written authorization covers it.",
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Text(draft.title, fontWeight = FontWeight.SemiBold)
                     Text(draft.evidence, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
@@ -238,13 +263,17 @@ fun NetworkScreen(settings: Settings) {
                 TextButton({
                     scope.launch {
                         when (val r = findings.save(draft)) {
-                            is SaveResult.Saved -> { status = "Finding #${r.id} saved."; findingDraft = null }
+                            is SaveResult.Saved -> {
+                                status = "Finding #${r.id} saved."
+                                findingDraft = null
+                                findingNeedsConfirm = false
+                            }
                             is SaveResult.Rejected -> status = r.reason
                         }
                     }
-                }) { Text("Save") }
+                }) { Text(if (findingNeedsConfirm) "Save anyway" else "Save") }
             },
-            dismissButton = { TextButton({ findingDraft = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ findingDraft = null; findingNeedsConfirm = false }) { Text("Cancel") } },
         )
     }
 }
@@ -253,6 +282,7 @@ fun NetworkScreen(settings: Settings) {
 private fun HostCard(
     host: DiscoveredHost,
     expanded: Boolean,
+    outOfScope: Boolean,
     onToggle: () -> Unit,
     onFinding: (HostPort?) -> Unit,
 ) {
@@ -266,6 +296,9 @@ private fun HostCard(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(host.displayName, fontWeight = FontWeight.SemiBold)
+                if (outOfScope) {
+                    Text("OUTSIDE SCOPE", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                }
                 Text(
                     "${host.status.uppercase()} · ${host.openPorts.size} open" +
                         if (host.osGuess.isNotBlank()) " · ${host.osGuess}" + if (host.osAccuracy > 0) " (${host.osAccuracy}%)" else "" else "",
@@ -319,5 +352,7 @@ private suspend fun ingestXml(
         hosts = hosts,
     )
     store.save(snap)
-    setStatus("Loaded ${hosts.size} host(s) · ${snap.upHosts.size} up.")
+    val outside = ImportScope.outsideHosts(hosts.map { ImportScope.Host(it.address, it.hostname) }, eng?.scopeList().orEmpty())
+    val flag = ImportScope.outsideMessage(outside)?.let { " $it" }.orEmpty()
+    setStatus("Loaded ${hosts.size} host(s) · ${snap.upHosts.size} up.$flag")
 }

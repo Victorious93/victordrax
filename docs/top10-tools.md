@@ -22,5 +22,5 @@
 - `tools/spec/CommandBuilder.kt`: validates each value by kind, enforces scope (`data/Scope.kt`) and returns an argv.
 - `terminal/TerminalLauncher.kt`: argv is POSIX single-quote escaped and nested inside-out for
   `su -c '<chroot> /bin/bash -lc '…''`, then sent via the Termux `RUN_COMMAND` contract.
-- Scope entries: exact host, domain (plus subdomains), `*.domain`, IPv4 CIDR. URLs/host:port are reduced to the host.
+- Scope entries: exact host, domain (plus subdomains), `*.domain`, IPv4 or IPv6 address, IPv4 or IPv6 CIDR. URLs, host:port and `[IPv6]:port` are reduced to the host. A hostname target is resolved at launch; an address outside the IP/CIDR scope must be confirmed.
 - RUN_COMMAND cannot return stdout, so parsed results come from pasting nmap output.

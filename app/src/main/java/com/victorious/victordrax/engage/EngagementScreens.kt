@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.data.Scope
 import com.victorious.victordrax.data.ScopeAddressWarning
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.data.SettingsRepo
@@ -94,9 +95,19 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
     var confirmDelete by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
 
+    fun validatedScope(): String? {
+        val parsed = Scope.normalizeScopeText(scopeText)
+        if (parsed.invalid.isNotEmpty()) {
+            msg = "Invalid scope: ${parsed.invalid.joinToString(", ")}. Use a hostname, *.wildcard, IPv4, IPv6, or CIDR."
+            return null
+        }
+        scopeText = parsed.text
+        return parsed.text
+    }
     fun saveDetails() = scope.launch {
         val latest = dao.get(id) ?: return@launch
-        dao.update(latest.copy(name = name, client = client, scope = scopeText))
+        val scopeValue = validatedScope() ?: return@launch
+        dao.update(latest.copy(name = name, client = client, scope = scopeValue))
         msg = "Saved"
     }
     val pickDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -115,8 +126,9 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
         val exclusive = pendingEndDay?.let { Authorization.exclusiveEndOfPickedDay(it) } ?: latest.authorizationEndsAt
         val err = Authorization.validateGrant(who, whenMillis, latest.authDocUri, exclusive, clock)
         if (err != null) { msg = err; return@launch }
+        val scopeValue = validatedScope() ?: return@launch
         dao.update(latest.copy(
-            name = name, client = client, scope = scopeText,
+            name = name, client = client, scope = scopeValue,
             authorizedBy = who.trim(), authorizedDate = whenMillis, authorizationEndsAt = exclusive,
         ))
         msg = "Authorization recorded for ${who.trim()}."
@@ -147,7 +159,7 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
             Section("Details") {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Engagement name") })
                 OutlinedTextField(client, { client = it }, Modifier.fillMaxWidth(), label = { Text("Client") })
-                OutlinedTextField(scopeText, { scopeText = it }, Modifier.fillMaxWidth(), label = { Text("Scope: one target / IP range per line") }, minLines = 3)
+                OutlinedTextField(scopeText, { scopeText = it }, Modifier.fillMaxWidth(), label = { Text("Scope: hostname, IPv4, IPv6 or CIDR, one per line") }, minLines = 3)
                 Text(ScopeAddressWarning.HOSTNAME_NOTE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 Button({ saveDetails() }, Modifier.padding(top = 8.dp)) { Text("Save") }
             }

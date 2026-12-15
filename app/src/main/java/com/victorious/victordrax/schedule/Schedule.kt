@@ -38,6 +38,11 @@ data class ScheduledScan(
     val lastRunAt: Long = 0L,
     val lastResult: String = "",
     val active: Boolean = true,
+    /**
+     * Canonical IPs the operator confirmed as outside the IP/CIDR scope when this schedule was saved.
+     * A later lookup that returns a different outside address holds the run until they confirm again.
+     */
+    val confirmedOutsideIps: List<String> = emptyList(),
 )
 
 /** Pure validation + next-run maths. Unit tested. */

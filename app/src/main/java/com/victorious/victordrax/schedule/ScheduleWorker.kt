@@ -14,6 +14,9 @@ import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.victorious.victordrax.MainActivity
 import com.victorious.victordrax.R
+import com.victorious.victordrax.data.HostAddressResolver
+import com.victorious.victordrax.data.Scope
+import com.victorious.victordrax.data.ScopeAddressWarning
 import com.victorious.victordrax.data.SettingsRepo
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.terminal.VictorSuiteLauncher
@@ -92,7 +95,18 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
             return Result.success()
         }
 
-        ScheduleNotifier.post(ctx, id, "Scheduled scan starting", "${s.label} → ${s.target} (${eng!!.name})", ongoing = true)
+        val engagement = eng!!
+        val host = Scope.hostOf(s.target)
+        val resolved = if (Scope.isHostname(host)) HostAddressResolver.resolve(host) else emptyList()
+        val hold = ScopeAddressWarning.holdReason(s.target, engagement.scopeList(), resolved, s.confirmedOutsideIps)
+        if (hold != null) {
+            store.upsert(s.copy(active = false, lastRunAt = now, lastResult = "Held: $hold"))
+            ScheduleNotifier.post(ctx, id, "Scheduled scan needs confirmation",
+                "${s.label}: $hold The run was not started. Open the scheduler and confirm the address to run it.")
+            return Result.success()
+        }
+
+        ScheduleNotifier.post(ctx, id, "Scheduled scan starting", "${s.label} → ${s.target} (${engagement.name})", ongoing = true)
         val settings = SettingsRepo(ctx).current()
         val steps = Playbooks.resolve(s.commands.mapIndexed { i, c -> "${s.label} ${i + 1}" to c }, mapOf("target" to s.target.trim()))
         val result = dispatch(ctx, steps.map { requestFor(ctx, settings, it.command, it.label) })

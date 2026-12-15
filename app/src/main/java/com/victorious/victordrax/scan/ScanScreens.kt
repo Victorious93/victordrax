@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.ScanImport
 import com.victorious.victordrax.ui.GradientTitle
@@ -33,7 +34,10 @@ private const val MAX_IMPORT_BYTES = 8 * 1024 * 1024
 @Composable
 fun ScanListScreen(engagementId: Long, open: (Long) -> Unit) {
     val ctx = LocalContext.current
-    val dao = AppDb.get(ctx).scans()
+    val db = AppDb.get(ctx)
+    val dao = db.scans()
+    val engagement by db.engagements().observe(engagementId).collectAsState(initial = null)
+    val scopeEntries = engagement?.scopeList()
     val list by dao.forEngagement(engagementId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var msg by remember { mutableStateOf<String?>(null) }
@@ -50,7 +54,10 @@ fun ScanListScreen(engagementId: Long, open: (Long) -> Unit) {
                 }
                 val table = ScanParser.parse(name, text)
                 dao.insert(ScanImport(engagementId = engagementId, name = name, format = table.format, rowsJson = ScanTable.toJson(table)))
-                "Imported ${table.rows.size} rows from $name (${table.format})"
+                val entries = db.engagements().get(engagementId)?.scopeList().orEmpty()
+                val outside = ImportScope.outsideHosts(table.rows.map { ImportScope.Host(it.host, it.hostname) }, entries)
+                val flag = ImportScope.outsideMessage(outside)?.let { " $it" }.orEmpty()
+                "Imported ${table.rows.size} rows from $name (${table.format}).$flag"
             }.getOrElse { "Import failed: ${it.message}" }
         }
     }
@@ -58,7 +65,7 @@ fun ScanListScreen(engagementId: Long, open: (Long) -> Unit) {
         item {
             Spacer(Modifier.height(12.dp)); GradientTitle("Scan results")
             Section("Import") {
-                Text("nmap XML (-oX), nmap grepable (-oG), JSON or CSV. Results are stored with this engagement.")
+                Text("nmap XML (-oX), nmap grepable (-oG), JSON or CSV. Results are stored with this engagement. Hosts outside the engagement scope are flagged and are not added as findings.")
                 Button({ pick.launch(arrayOf("text/xml", "application/xml", "application/json", "text/csv", "text/plain", "*/*")) }) {
                     Icon(Icons.Default.UploadFile, null); Spacer(Modifier.width(6.dp)); Text("Import file") }
                 msg?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -66,9 +73,22 @@ fun ScanListScreen(engagementId: Long, open: (Long) -> Unit) {
             if (list.isEmpty()) Text("No imports yet.")
         }
         items(list, key = { it.id }) { s ->
-            ListItem(headlineContent = { Text(s.name) }, supportingContent = { Text(s.format) },
+            val outsideCount = remember(s.rowsJson, scopeEntries) {
+                val entries = scopeEntries ?: return@remember 0
+                val table = runCatching { ScanTable.fromJson(s.rowsJson) }.getOrNull() ?: return@remember 0
+                ImportScope.outsideHosts(table.rows.map { ImportScope.Host(it.host, it.hostname) }, entries).size
+            }
+            ListItem(
+                headlineContent = { Text(s.name) },
+                supportingContent = {
+                    Text(
+                        if (outsideCount > 0) "${s.format} · $outsideCount outside scope" else s.format,
+                        color = if (outsideCount > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    )
+                },
                 modifier = Modifier.clickable { open(s.id) },
-                trailingContent = { IconButton({ scope.launch { dao.delete(s) } }) { Icon(Icons.Default.Delete, "Delete import") } })
+                trailingContent = { IconButton({ scope.launch { dao.delete(s) } }) { Icon(Icons.Default.Delete, "Delete import") } },
+            )
         }
     }
 }
@@ -77,12 +97,16 @@ private val COLS = listOf("host" to 130, "port" to 64, "state" to 72, "service" 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScanTableView(table: ScanTable, title: String) {
+fun ScanTableView(table: ScanTable, title: String, scopeEntries: List<String>? = null) {
     var query by remember { mutableStateOf("") }
     var host by remember { mutableStateOf<String?>(null) }
     var openOnly by remember { mutableStateOf(false) }
     var sortCol by remember { mutableStateOf("host") }
     var desc by remember { mutableStateOf(false) }
+    val outside = remember(table, scopeEntries) {
+        if (scopeEntries == null) emptyList()
+        else ImportScope.outsideHosts(table.rows.map { ImportScope.Host(it.host, it.hostname) }, scopeEntries)
+    }
     val filtered = remember(table, query, host, openOnly, sortCol, desc) {
         val keep = table.filter(query, host, openOnly).toSet()
         table.sortedBy(sortCol, desc).filter { it in keep }
@@ -90,6 +114,9 @@ fun ScanTableView(table: ScanTable, title: String) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(12.dp)); GradientTitle(title, 22)
         Text("${table.hosts().size} hosts · ${table.rows.size} rows · showing ${filtered.size}", style = MaterialTheme.typography.bodySmall)
+        ImportScope.outsideMessage(outside)?.let {
+            Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Filter (host, port, service, version)") })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(openOnly, { openOnly = !openOnly }, { Text("Open only") })
@@ -108,9 +135,17 @@ fun ScanTableView(table: ScanTable, title: String) {
             HorizontalDivider(Modifier.width(COLS.sumOf { it.second }.dp))
             LazyColumn {
                 items(filtered) { r ->
+                    val out = scopeEntries != null && !ImportScope.inScope(r.host, r.hostname, scopeEntries)
                     Row(Modifier.padding(vertical = 4.dp)) {
-                        val cells = listOf(r.host + if (r.hostname.isNotBlank()) "\n${r.hostname}" else "", if (r.port > 0) "${r.port}/${r.proto}" else "", r.state, r.service, r.versionText)
-                        cells.zip(COLS).forEach { (v, c) -> Text(v, Modifier.width(c.second.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+                        val hostCell = r.host +
+                            (if (r.hostname.isNotBlank()) "\n${r.hostname}" else "") +
+                            (if (out) "\nOUTSIDE SCOPE" else "")
+                        val cells = listOf(hostCell, if (r.port > 0) "${r.port}/${r.proto}" else "", r.state, r.service, r.versionText)
+                        cells.zip(COLS).forEach { (v, c) ->
+                            Text(v, Modifier.width(c.second.dp), fontFamily = FontFamily.Monospace,
+                                color = if (out) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -120,10 +155,12 @@ fun ScanTableView(table: ScanTable, title: String) {
 
 @Composable
 fun ScanDetailScreen(importId: Long) {
-    val dao = AppDb.get(LocalContext.current).scans()
+    val ctx = LocalContext.current
+    val db = AppDb.get(ctx)
     var imp by remember { mutableStateOf<ScanImport?>(null) }
-    LaunchedEffect(importId) { imp = dao.get(importId) }
+    LaunchedEffect(importId) { imp = db.scans().get(importId) }
     val s = imp ?: return
+    val engagement by db.engagements().observe(s.engagementId).collectAsState(initial = null)
     val table = remember(s.id) { runCatching { ScanTable.fromJson(s.rowsJson) }.getOrElse { ScanTable(s.format, emptyList()) } }
-    ScanTableView(table, s.name)
+    ScanTableView(table, s.name, engagement?.scopeList())
 }
