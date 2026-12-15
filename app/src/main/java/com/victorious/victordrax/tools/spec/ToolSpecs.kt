@@ -24,7 +24,7 @@ object ToolSpecs {
             FieldSpec("scripts", "Default scripts (-sC)", TOGGLE, flag = "-sC"),
             FieldSpec("skipPing", "Skip host discovery (-Pn)", TOGGLE, flag = "-Pn"),
             FieldSpec("target", "Target", TEXT, flag = null, required = true, isTarget = true, kind = HOST,
-                placeholder = "in-scope host or IP"),
+                placeholder = "in-scope host, IPv4, IPv6 or CIDR"),
         ),
         presets = listOf(
             Preset("Quick service scan", mapOf("scan" to "-sV", "ports" to "1-1000", "timing" to "-T4")),

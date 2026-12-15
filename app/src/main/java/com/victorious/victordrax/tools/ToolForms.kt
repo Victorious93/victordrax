@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
@@ -112,7 +113,7 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
         term.message?.let { Text(it, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 6.dp)) }
 
-        if (spec.parseOutput) NmapResults()
+        if (spec.parseOutput) NmapResults(scopeList)
     }
     InstallVictorSuiteDialog(term)
     HostScopeConfirmDialog(hostWarn)
@@ -151,18 +152,28 @@ private fun FieldEditor(f: FieldSpec, values: MutableMap<String, String>) {
 }
 
 @Composable
-private fun NmapResults() {
+private fun NmapResults(scopeEntries: List<String>) {
     var raw by remember { mutableStateOf("") }
     val hosts = remember(raw) { runCatching { NmapParser.parse(raw) }.getOrDefault(emptyList()) }
+    val outside = remember(hosts, scopeEntries) {
+        ImportScope.outsideHosts(hosts.map { ImportScope.Host(it.address, it.hostname.orEmpty()) }, scopeEntries)
+    }
     Section("Parse results") {
-        Text("Paste nmap output (or the contents of an -oN file) to see parsed hosts and open ports.",
+        Text("Paste nmap output (or the contents of an -oN file) to see parsed hosts and open ports. Hosts outside scope are flagged and are not added as findings.",
             style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(raw, { raw = it }, Modifier.fillMaxWidth().height(140.dp),
             label = { Text("nmap output") }, textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
+        ImportScope.outsideMessage(outside)?.let {
+            Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        }
         hosts.forEach { h ->
+            val out = ImportScope.findingGate(h.address, h.hostname.orEmpty(), scopeEntries) == ImportScope.FindingGate.CONFIRM
             Spacer(Modifier.height(6.dp))
-            Text("${h.address}${h.hostname?.let { " ($it)" } ?: ""} — ${h.openPorts.size} open",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "${h.address}${h.hostname?.let { " ($it)" } ?: ""} — ${h.openPorts.size} open" + if (out) " — OUTSIDE SCOPE" else "",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (out) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+            )
             h.openPorts.forEach { p ->
                 Text("  ${p.port}/${p.proto}  ${p.service} ${p.version}".trimEnd(),
                     fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

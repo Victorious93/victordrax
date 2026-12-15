@@ -5,7 +5,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 
 | Package | What |
 |---|---|
-| `data/` | `Scope` (target and scope validation), `Validation` (argv allow-lists and escaping), `Root`, `Checksum`, `SettingsRepo` |
+| `data/` | `Scope` (IPv4/IPv6, CIDR, hostname), `ImportScope` (out-of-scope hosts in imported scans), `Validation` (argv allow-lists and escaping), `Root`, `Checksum`, `SettingsRepo` |
 | `db/` | Room database: engagements, findings, tool runs, playbooks, schedules |
 | `engage/` | Engagement screens and authorization record (who, date, signed document URI) |
 | `privilege/` | `Privilege`, `PrivilegeMode`: Auto prefers root, then Shizuku, then unprivileged |
@@ -31,6 +31,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 ```
 Tool form / workflow / schedule / payload builder / BeEF
   -> Engagement.isAuthorized && Scope.inScope(target)      (refuses otherwise)
+  -> hostname: resolve A and AAAA; an address outside IP/CIDR scope needs confirmation
   -> Validation (allow-lists, argv escaping)
   -> TerminalLauncher -> VictorSuite RUN_COMMAND -> ANDRAX-NG chroot (when installed)
   -> RunCapture: output teed to <capture folder>/<run>.log + exit sentinel -> imported into tool_runs

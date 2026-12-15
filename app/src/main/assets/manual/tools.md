@@ -8,7 +8,7 @@ The **Tools** tab is the Kali tool library. Tools are grouped by category and ma
 - **Launch-only desktop tools** — heavy Java/desktop GUIs (for example Burp, Wireshark) that open through the **VNC desktop** rather than a form.
 
 ## Safety
-Every form validates its target against the active engagement's scope before it will run. Commands are argv-escaped so inputs cannot break out into extra shell commands.
+Every form validates its target against the active engagement's scope before it will run. A hostname is resolved at that moment. If an address is outside the engagement's IP and CIDR scope, you confirm before the run starts. Pasted nmap output flags hosts that are outside scope. Commands are argv-escaped so inputs cannot break out into extra shell commands.
 
 ## Payload and listener builder
 **More → Payload & listener builder** generates an `msfvenom` payload and a matching Metasploit handler for your own authorized test. It does not deploy, spread, or persist anything.
