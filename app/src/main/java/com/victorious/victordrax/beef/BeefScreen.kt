@@ -69,6 +69,17 @@ fun BeefScreen(settings: Settings) {
     var modules by remember { mutableStateOf<List<BeefModule>>(emptyList()) }
     var selectedHook by remember { mutableStateOf<HookedBrowser?>(null) }
     var autoRefresh by remember { mutableStateOf(true) }
+    var stopOffer by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { runCatching { repo.migrateLegacyPassword() } }
+
+    suspend fun reloadEngagement(): Engagement? = engId.takeIf { it > 0 }?.let { db.engagements().get(it) }
+
+    fun onAuthLost(reason: String?) {
+        autoRefresh = false
+        status = reason
+        stopOffer = reason
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle("BeEF-XSS Control Panel")
@@ -113,21 +124,35 @@ fun BeefScreen(settings: Settings) {
                 trailingIcon = {
                     IconButton({ showPass = !showPass }) { Icon(if (showPass) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Toggle password") }
                 })
-            Text("Default: http://127.0.0.1:3000 — credentials are in BeEF's config.yaml.", style = MaterialTheme.typography.bodySmall)
+            Text("Default: http://127.0.0.1:3000 — credentials are in BeEF's config.yaml. The password is encrypted on this device and is not written to the tool log.",
+                style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button({
                     val p = port.toIntOrNull() ?: BeefApi.DEFAULT_PORT
-                    scope.launch { repo.save(BeefConfig(host.trim(), p, user.trim(), pass, installDir.trim())); status = "Saved." }
+                    val next = BeefConfig(host.trim(), p, user.trim(), pass, installDir.trim())
+                    scope.launch {
+                        val stored = repo.save(next)
+                        status = if (stored) "Saved."
+                        else "Saved the connection settings. The password was not stored because it could not be encrypted."
+                    }
                 }, enabled = BeefConfig.isValidHost(host) && (port.toIntOrNull()?.let { BeefConfig.isValidPort(it) } == true)) { Text("Save") }
 
                 val canConnect = serverGuard == RunGuard.Ok && BeefConfig.isValidHost(host) &&
                     (port.toIntOrNull()?.let { BeefConfig.isValidPort(it) } == true) && !connecting
                 Button(onClick = {
                     val p = port.toIntOrNull() ?: BeefApi.DEFAULT_PORT
-                    val c = BeefClient(BeefApi.baseUrl(host.trim(), p))
-                    connecting = true; status = "Connecting…"
+                    val url = BeefApi.baseUrl(host.trim(), p)
+                    val username = user.trim()
+                    val password = pass
                     scope.launch {
-                        runCatching { c.login(user.trim(), pass) }
+                        val decision = BeefGuard.pollDecision(reloadEngagement())
+                        if (decision.stopAndOffer) {
+                            onAuthLost(decision.reason)
+                            return@launch
+                        }
+                        val c = BeefClient(url)
+                        connecting = true; status = "Connecting…"
+                        runCatching { c.login(username, password) }
                             .onSuccess { client = c; status = "Connected to BeEF REST API."; hooks = runCatching { c.hooks() }.getOrDefault(emptyList()); modules = runCatching { c.modules() }.getOrDefault(emptyList()) }
                             .onFailure { status = "Connect failed: ${it.message}" }
                         connecting = false
@@ -144,8 +169,17 @@ fun BeefScreen(settings: Settings) {
             OutlinedTextField(installDir, { installDir = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("BeEF install dir") })
             Text("Starts/stops BeEF in your VictorSuite (Termux/ANDRAX-NG) environment.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.start(installDir.trim()), "Start BeEF"))) },
-                    enabled = serverGuard == RunGuard.Ok) { Icon(Icons.Default.PlayArrow, null); Text("Start") }
+                Button({
+                    val dir = installDir.trim()
+                    scope.launch {
+                        val decision = BeefGuard.pollDecision(reloadEngagement())
+                        if (decision.stopAndOffer) {
+                            onAuthLost(decision.reason)
+                            return@launch
+                        }
+                        launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.start(dir), "Start BeEF")))
+                    }
+                }, enabled = serverGuard == RunGuard.Ok) { Icon(Icons.Default.PlayArrow, null); Text("Start") }
                 OutlinedButton({ launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.stop(), "Stop BeEF"))) }) { Icon(Icons.Default.Stop, null); Text("Stop") }
                 OutlinedButton({ launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.showConfig(installDir.trim()), "BeEF config"))) }) { Text("Show config") }
             }
@@ -175,10 +209,17 @@ fun BeefScreen(settings: Settings) {
 
         // ---- Hooked browsers dashboard ------------------------------------------------------
         if (client?.isAuthenticated == true) {
-            // Auto-refresh poll loop.
-            LaunchedEffect(client, autoRefresh) {
-                while (autoRefresh && client?.isAuthenticated == true) {
-                    hooks = runCatching { client!!.hooks() }.getOrDefault(hooks)
+            // Auto-refresh poll loop. Re-check authorization before every fetch.
+            LaunchedEffect(client, autoRefresh, engId) {
+                val beef = client ?: return@LaunchedEffect
+                if (!autoRefresh || !beef.isAuthenticated) return@LaunchedEffect
+                while (true) {
+                    val decision = BeefGuard.pollDecision(engId.takeIf { it > 0 }?.let { db.engagements().get(it) })
+                    if (decision.stopAndOffer) {
+                        onAuthLost(decision.reason)
+                        break
+                    }
+                    hooks = runCatching { beef.hooks() }.getOrDefault(hooks)
                     delay(5000)
                 }
             }
@@ -186,7 +227,13 @@ fun BeefScreen(settings: Settings) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(autoRefresh, { autoRefresh = it }); Text("Auto-refresh (5s)", Modifier.padding(start = 4.dp))
                     Spacer(Modifier.weight(1f))
-                    IconButton({ scope.launch { hooks = runCatching { client!!.hooks() }.getOrDefault(hooks) } }) { Icon(Icons.Default.Refresh, "Refresh") }
+                    IconButton({
+                        scope.launch {
+                            val decision = BeefGuard.pollDecision(reloadEngagement())
+                            if (decision.stopAndOffer) onAuthLost(decision.reason)
+                            else hooks = runCatching { client!!.hooks() }.getOrDefault(hooks)
+                        }
+                    }) { Icon(Icons.Default.Refresh, "Refresh") }
                 }
                 if (hooks.isEmpty()) Text("No hooked browsers yet.", style = MaterialTheme.typography.bodySmall)
                 hooks.forEach { h ->
@@ -207,10 +254,31 @@ fun BeefScreen(settings: Settings) {
             }
 
             // ---- Module picker + launch -----------------------------------------------------
-            ModuleLauncher(client!!, eng, selectedHook, modules, scope)
+            ModuleLauncher(client!!, eng, selectedHook, modules, scope, ::reloadEngagement) { onAuthLost(it) }
         }
     }
     InstallVictorSuiteDialog(launch)
+    stopOffer?.let { reason ->
+        AlertDialog(
+            onDismissRequest = { stopOffer = null },
+            icon = { Icon(Icons.Default.Warning, null) },
+            title = { Text(if (reason.contains("expired", ignoreCase = true)) "Authorization window ended" else "Authorization required") },
+            text = { Text("$reason\n\nHook polling has stopped. A BeEF process that is already running keeps running until you stop it. Stop it in VictorSuite now?") },
+            confirmButton = {
+                TextButton({
+                    stopOffer = null
+                    launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.stop(), "Stop BeEF")))
+                    client?.logout()
+                    client = null
+                    hooks = emptyList()
+                    modules = emptyList()
+                    status = "Stop sent to VictorSuite."
+                }) { Text("Stop BeEF") }
+            },
+            dismissButton = { TextButton({ stopOffer = null }) { Text("Not now") } },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
+    }
 }
 
 @Composable
@@ -227,6 +295,8 @@ private fun ModuleLauncher(
     hook: HookedBrowser?,
     modules: List<BeefModule>,
     scope: kotlinx.coroutines.CoroutineScope,
+    reloadEngagement: suspend () -> Engagement?,
+    onAuthLost: (String) -> Unit,
 ) {
     var selectedModule by remember { mutableStateOf<BeefModule?>(null) }
     var moduleMenu by remember { mutableStateOf(false) }
@@ -261,11 +331,21 @@ private fun ModuleLauncher(
             }.toMap()
             busy = true; result = "Launching…"
             scope.launch {
-                runCatching {
-                    val cmdId = client.launchModule(h.session, m.id, opts)
-                    "Launched (command_id=$cmdId).\n" + runCatching { client.moduleResult(h.session, m.id, cmdId) }.getOrDefault("")
-                }.onSuccess { result = it }.onFailure { result = "Failed: ${it.message}" }
-                busy = false
+                val fresh = reloadEngagement()
+                when (val g = BeefGuard.guardModule(fresh, h)) {
+                    is RunGuard.Blocked -> {
+                        result = g.reason
+                        if (BeefGuard.guardServer(fresh) is RunGuard.Blocked) onAuthLost(g.reason)
+                        busy = false
+                    }
+                    RunGuard.Ok -> {
+                        runCatching {
+                            val cmdId = client.launchModule(h.session, m.id, opts)
+                            "Launched (command_id=$cmdId).\n" + runCatching { client.moduleResult(h.session, m.id, cmdId) }.getOrDefault("")
+                        }.onSuccess { result = it }.onFailure { result = "Failed: ${it.message}" }
+                        busy = false
+                    }
+                }
             }
         }, enabled = guard == RunGuard.Ok && selectedModule != null && !busy) {
             Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Launch module")

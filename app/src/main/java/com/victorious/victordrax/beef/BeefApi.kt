@@ -151,7 +151,7 @@ data class HookedBrowser(
 ) {
     val browserLabel: String get() = listOf(browserName, browserVersion).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Unknown browser" }
     val osLabel: String get() = listOf(os, osVersion).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Unknown OS" }
-    /** The host this browser is hooked on, used for scope checks (domain preferred, else IP). */
+    /** Display host: the page domain when BeEF reported one, otherwise the browser IP. Scope checks use IP, domain and page URI separately. */
     val scopeHost: String get() = domain.ifBlank { ip }
 }
 

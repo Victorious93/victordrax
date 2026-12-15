@@ -17,7 +17,11 @@ The end date is saved only by **Authorize** or **Re-authorize**. That step recor
 Until authorization is complete, the engagement shows as unauthorized and scope-gated actions are blocked.
 
 ## After the end date
-Once the end date has passed, the engagement shows **Expired**. Tool runs, workflow runs, payload builds and scheduled scans are refused, with a message that names the date. A schedule that fires after the window is not started, and that schedule is paused. You can still review findings and write the report. To run again, re-authorize with a new end date.
+Once the end date has passed, the engagement shows **Expired**. Tool runs, workflow runs, payload builds, BeEF actions and scheduled scans are refused, with a message that names the date. A schedule that fires after the window is not started, and that schedule is paused. You can still review findings and write the report. To run again, re-authorize with a new end date.
+
+A payload file already written, and a Metasploit handler already started, stay in place when the window ends. Delete the file in VictorSuite and quit msfconsole yourself. The handler keeps accepting callbacks until you do. The BeEF panel stops polling hooked browsers when the window ends and offers to stop the BeEF process. A BeEF process that is already running keeps running until you stop it.
+
+Opening a tool from its detail page uses the same rule. An incomplete authorization record cannot be overridden.
 
 ## Scope entries
 Scope defines the targets you are allowed to touch. A scope line can be:
