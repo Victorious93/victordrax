@@ -12,8 +12,9 @@ import com.victorious.victordrax.workflow.RunGuard
  *
  * BeEF operations must be tied to an authorized engagement:
  *  - starting/stopping BeEF and connecting to the API require an authorized engagement,
- *  - launching a module against a hooked browser additionally requires that browser's host
- *    (its domain, or its IP) to be inside the engagement scope.
+ *  - launching a module against a hooked browser requires every non-blank identifier BeEF
+ *    reported — IP, domain, and the host of the page URI — to be inside the engagement scope.
+ *    An in-scope domain does not excuse an out-of-scope IP.
  *
  * This is an operator control panel for the user's OWN authorized engagements; it deliberately
  * has no auto-exploit, mass-hook or stealth behaviour.
@@ -28,16 +29,36 @@ object BeefGuard {
     }
 
     /** Gate for launching a module against a specific hooked browser. */
-    fun guardModule(engagement: Engagement?, hook: HookedBrowser?): RunGuard {
-        when (val base = guardServer(engagement)) { is RunGuard.Blocked -> return base; RunGuard.Ok -> {} }
+    fun guardModule(engagement: Engagement?, hook: HookedBrowser?, now: Long = System.currentTimeMillis()): RunGuard {
+        when (val base = guardServer(engagement, now)) { is RunGuard.Blocked -> return base; RunGuard.Ok -> {} }
         if (hook == null) return RunGuard.Blocked("Select a hooked browser first.")
-        val host = hook.scopeHost
-        if (host.isBlank()) return RunGuard.Blocked("The hooked browser has no resolvable host to scope-check.")
-        if (!Scope.inScope(host, engagement!!.scopeList())) {
-            return RunGuard.Blocked("Hooked browser host '$host' is outside the engagement scope.")
+        val scope = engagement!!.scopeList()
+        val identifiers = listOf(
+            "IP" to hook.ip.trim(),
+            "domain" to hook.domain.trim(),
+            "page host" to Scope.hostOf(hook.pageUri),
+        ).filter { it.second.isNotBlank() }
+        if (identifiers.isEmpty()) return RunGuard.Blocked("The hooked browser has no resolvable host to scope-check.")
+        for ((label, value) in identifiers) {
+            if (!Scope.inScope(value, scope)) {
+                return RunGuard.Blocked("Hooked browser $label '$value' is outside the engagement scope.")
+            }
         }
         return RunGuard.Ok
     }
+
+    /**
+     * What the hook poll should do after re-reading the engagement.
+     * Any failed server guard stops the poll and asks the operator to stop BeEF.
+     * A process that is already running is left for the operator to quit.
+     */
+    data class PollDecision(val stopAndOffer: Boolean, val reason: String?)
+
+    fun pollDecision(engagement: Engagement?, now: Long = System.currentTimeMillis()): PollDecision =
+        when (val g = guardServer(engagement, now)) {
+            RunGuard.Ok -> PollDecision(stopAndOffer = false, reason = null)
+            is RunGuard.Blocked -> PollDecision(stopAndOffer = true, reason = g.reason)
+        }
 }
 
 /**

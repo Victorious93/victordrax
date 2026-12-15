@@ -13,6 +13,7 @@
 | Aircrack-ng | Full form | Works on local capture files (no network target) |
 | OWASP ZAP | Full form | Headless `zap.sh -cmd -quickurl` |
 | Metasploit | Resource builder | `msfconsole -q -x "use …; set RHOSTS …; run"`, RHOSTS scope-checked, console stays open |
+| Payload & listener | More → Payload & listener builder | `msfvenom` plus `exploit/multi/handler`. The declared target must be in scope. LHOST is the listener address. Authorization is re-checked from Room immediately before launch. A file already written and a handler already started stay until the operator deletes the file and quits msfconsole. |
 | Burp Suite | Launch-only | Opens in the VNC desktop |
 | Maltego | Launch-only | Opens in the VNC desktop |
 | Wireshark | Launch-only | VNC desktop, or `dumpcap -D` helper for capture-to-file |

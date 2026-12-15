@@ -29,12 +29,18 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 ## Run path
 
 ```
-Tool form / workflow / schedule
+Tool form / workflow / schedule / payload builder / BeEF
   -> Engagement.isAuthorized && Scope.inScope(target)      (refuses otherwise)
   -> Validation (allow-lists, argv escaping)
   -> TerminalLauncher -> VictorSuite RUN_COMMAND -> ANDRAX-NG chroot (when installed)
   -> RunCapture: output teed to <capture folder>/<run>.log + exit sentinel -> imported into tool_runs
 ```
+
+The payload builder and the BeEF panel reload the engagement and call `Authorization.denial` at the
+moment of the action. The payload builder requires an in-scope target (recorded on the tool run, not
+placed on the command line). A BeEF module requires every non-blank browser identifier — IP, domain,
+and the host of the page URI — to pass `Scope.inScope`. The BeEF password is encrypted with AES-GCM
+under an Android Keystore key before it is written to DataStore.
 
 In-app privileged work (installer, VNC, diagnostics) goes through `Privilege.exec`, which picks root or Shizuku.
 

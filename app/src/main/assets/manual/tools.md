@@ -10,5 +10,16 @@ The **Tools** tab is the Kali tool library. Tools are grouped by category and ma
 ## Safety
 Every form validates its target against the active engagement's scope before it will run. Commands are argv-escaped so inputs cannot break out into extra shell commands.
 
-## Tool details
+## Payload and listener builder
+**More → Payload & listener builder** generates an `msfvenom` payload and a matching Metasploit handler for your own authorized test. It does not deploy, spread, or persist anything.
+
+The form asks for the **target** the payload is for. That target must be inside the active engagement's scope before a payload or a listener can be built. LHOST is your listener address. It is not a substitute for the in-scope target. The target is stored on the tool run. It is not placed on the command line.
+
+Build and listener both reload the engagement and check the full authorization (who, date, signed document, and an end date that is still ahead) immediately before anything is sent to VictorSuite.
+
+A payload file already written, and a handler already started, stay in place after the authorization window ends. The handler keeps accepting callbacks until you quit `msfconsole`. Delete the payload file in VictorSuite and quit `msfconsole` yourself.
+
+## Tool page
 Each tool page shows its description, usage, a safe default (help) command, and a documentation link upstream.
+
+**Open in VictorSuite** requires the same full authorization record as a form: who, date, signed document, and an end date that has not passed. An incomplete record has no override, and an expired window stays blocked. The check runs again when you tap the button.

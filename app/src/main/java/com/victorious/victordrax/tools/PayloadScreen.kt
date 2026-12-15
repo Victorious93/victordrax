@@ -18,7 +18,6 @@ import com.victorious.victordrax.capture.RunOutputStore
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
-import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.findings.FindingsRepo
 import com.victorious.victordrax.terminal.*
 import com.victorious.victordrax.tools.spec.PayloadBuilder
@@ -45,10 +44,11 @@ private fun Dropdown(label: String, value: String, options: List<String>, onPick
 fun PayloadBuilderScreen(settings: Settings) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val engagement by produceState<Engagement?>(initialValue = null, settings.activeEngagementId) {
-        value = settings.activeEngagementId.takeIf { it > 0 }?.let { AppDb.get(ctx).engagements().get(it) }
-    }
+    val db = AppDb.get(ctx)
+    val engagements by db.engagements().all().collectAsState(initial = emptyList())
+    val engagement = engagements.firstOrNull { it.id == settings.activeEngagementId }
     var payload by remember { mutableStateOf(PayloadBuilder.PAYLOADS.first()) }
+    var target by remember { mutableStateOf("") }
     var lhost by remember { mutableStateOf("") }
     var lport by remember { mutableStateOf("4444") }
     var format by remember { mutableStateOf("raw") }
@@ -59,13 +59,39 @@ fun PayloadBuilderScreen(settings: Settings) {
     val term = rememberTerminalLaunchState()
     var error by remember { mutableStateOf<String?>(null) }
 
-    val opts = PayloadBuilder.Options(payload, lhost, lport, format, encoder, iterations, outDir, fileName)
-    val built = PayloadBuilder.buildPayload(opts)
-    val handler = PayloadBuilder.buildHandler(opts)
+    val opts = PayloadBuilder.Options(payload, lhost, lport, format, encoder, iterations, outDir, fileName, target)
+    val scopeList = engagement?.scopeList() ?: emptyList()
+    val built = PayloadBuilder.buildPayload(opts, scopeList)
+    val handler = PayloadBuilder.buildHandler(opts, scopeList)
 
-    fun gateFail(): String? {
-        val e = engagement ?: return "Select an active engagement first (Engage tab)."
-        return Authorization.denial(e, "The active engagement has no authorization on record (who, date, document).")
+    /** Reloads the engagement from Room, checks scope, then authorization, immediately before launch. */
+    fun runInVictorSuite(title: String, captureOutput: Boolean, build: (PayloadBuilder.Options, List<String>) -> PayloadBuilder.Result) {
+        val submitted = opts
+        val declaredTarget = target.trim()
+        scope.launch {
+            error = null
+            val current = settings.activeEngagementId.takeIf { it > 0 }?.let { db.engagements().get(it) }
+            if (current == null) {
+                error = "Select an active engagement first (Engage tab)."
+                return@launch
+            }
+            val builtNow = build(submitted, current.scopeList())
+            if (builtNow is PayloadBuilder.Result.Err) {
+                error = builtNow.message
+                return@launch
+            }
+            val ok = builtNow as PayloadBuilder.Result.Ok
+            val capture = if (captureOutput) RunOutputStore.fileFor(settings.runOutputDir, System.currentTimeMillis()) else null
+            val denial = Authorization.denial(current, "The active engagement has no authorization on record (who, date, document).")
+            if (denial != null) {
+                error = denial
+                return@launch
+            }
+            val res = VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, null, title, ok.argv, captureFile = capture))
+            term.handle(res)
+            if (res is LaunchResult.Sent || res is LaunchResult.FellBack)
+                FindingsRepo(db).recordRun(current.id, title, ok.preview, "tool", target = declaredTarget, outputPath = capture.orEmpty())
+        }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -82,8 +108,15 @@ fun PayloadBuilderScreen(settings: Settings) {
         Section("Scope & use") {
             Text("Generates a payload with msfvenom and a matching Metasploit handler, then hands both to " +
                 "VictorSuite for your own authorized test. It does not deploy, spread or persist anything — that " +
-                "is the operator's responsibility, on systems they own or have written permission to test.",
+                "is the operator's responsibility, on systems they own or have written permission to test. " +
+                "The target below must be inside this engagement's scope. LHOST is your listener address.",
                 style = MaterialTheme.typography.bodySmall)
+        }
+        Section("After the window ends") {
+            Text("A payload file already written, and a handler already started, stay in place after the authorization " +
+                "window ends. The handler keeps accepting callbacks until you quit msfconsole. Delete the payload file " +
+                "in VictorSuite and quit msfconsole yourself.",
+                color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
         }
         Section("msfvenom documentation") { LinkButton("docs.metasploit.com/msfvenom", "https://docs.metasploit.com/docs/using-metasploit/basics/how-to-use-msfvenom.html") }
 
@@ -91,6 +124,8 @@ fun PayloadBuilderScreen(settings: Settings) {
             Dropdown("Payload type", payload, PayloadBuilder.PAYLOADS) { payload = it }
             OutlinedTextField(payload, { payload = it }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("Payload (editable)") })
+            OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Target * (in-scope system this test is for)") })
             if (PayloadBuilder.needsLhost(payload))
                 OutlinedTextField(lhost, { lhost = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("LHOST * (your listener IP/host)") })
@@ -111,20 +146,8 @@ fun PayloadBuilderScreen(settings: Settings) {
                 is PayloadBuilder.Result.Err -> Text(built.message, color = MaterialTheme.colorScheme.error)
             }
         }
-        Button(onClick = {
-            error = gateFail()
-            if (error == null) when (built) {
-                is PayloadBuilder.Result.Err -> error = built.message
-                is PayloadBuilder.Result.Ok -> {
-                    val e = engagement!!
-                    val capture = RunOutputStore.fileFor(settings.runOutputDir, System.currentTimeMillis())
-                    val res = VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, null, "msfvenom payload", built.argv, captureFile = capture))
-                    term.handle(res)
-                    if (res is LaunchResult.Sent || res is LaunchResult.FellBack)
-                        scope.launch { FindingsRepo(AppDb.get(ctx)).recordRun(e.id, "msfvenom payload", built.preview, "tool", outputPath = capture) }
-                }
-            }
-        }, enabled = built is PayloadBuilder.Result.Ok) {
+        Button(onClick = { runInVictorSuite("msfvenom payload", captureOutput = true, PayloadBuilder::buildPayload) },
+            enabled = built is PayloadBuilder.Result.Ok) {
             Icon(Icons.Default.Terminal, null); Spacer(Modifier.width(6.dp)); Text("Build payload in VictorSuite")
         }
 
@@ -134,26 +157,16 @@ fun PayloadBuilderScreen(settings: Settings) {
                 is PayloadBuilder.Result.Err -> Text(handler.message, color = MaterialTheme.colorScheme.error)
             }
         }
-        Button(onClick = {
-            error = gateFail()
-            if (error == null) when (handler) {
-                is PayloadBuilder.Result.Err -> error = handler.message
-                is PayloadBuilder.Result.Ok -> {
-                    val e = engagement!!
-                    val res = VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, null, "Metasploit handler", handler.argv))
-                    term.handle(res)
-                    if (res is LaunchResult.Sent || res is LaunchResult.FellBack)
-                        scope.launch { FindingsRepo(AppDb.get(ctx)).recordRun(e.id, "Metasploit handler", handler.preview, "tool") }
-                }
-            }
-        }, enabled = handler is PayloadBuilder.Result.Ok) {
+        Button(onClick = { runInVictorSuite("Metasploit handler", captureOutput = false, PayloadBuilder::buildHandler) },
+            enabled = handler is PayloadBuilder.Result.Ok) {
             Icon(Icons.Default.Hearing, null); Spacer(Modifier.width(6.dp)); Text("Start listener in VictorSuite")
         }
 
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
         term.message?.let { Text(it, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 6.dp)) }
         Text("The handler session stays interactive. The generated payload is written inside VictorSuite at the " +
-            "output path above; move or share it from there.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            "output path above; move or share it from there. The declared target is stored on the tool run.",
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
     }
     InstallVictorSuiteDialog(term)
 }

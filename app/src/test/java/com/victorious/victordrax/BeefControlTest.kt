@@ -11,6 +11,7 @@ import com.victorious.victordrax.workflow.RunGuard
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class BeefControlTest {
     private fun eng(auth: Boolean, scope: String) = Engagement(
@@ -41,6 +42,73 @@ class BeefControlTest {
         assertEquals(RunGuard.Ok, BeefGuard.guardModule(e, h))
         val out = HookedBrowser("s", true, "10.0.1.9", "FF", "1", "Linux", "", "", "")
         assertTrue(BeefGuard.guardModule(e, out) is RunGuard.Blocked)
+    }
+
+    @Test fun moduleGuardBlocksOutOfScopeIpWhenDomainIsInScope() {
+        val e = eng(true, "example.com\n10.0.0.0/24")
+        val h = HookedBrowser(
+            "s", true, "8.8.8.8", "FF", "1", "Linux", "",
+            "app.example.com", "https://app.example.com/login",
+        )
+        val g = BeefGuard.guardModule(e, h)
+        assertTrue(g is RunGuard.Blocked)
+        assertTrue((g as RunGuard.Blocked).reason.contains("8.8.8.8"))
+    }
+
+    @Test fun moduleGuardBlocksOutOfScopeDomainWhenIpIsInScope() {
+        val e = eng(true, "10.0.0.0/24")
+        val h = HookedBrowser("s", true, "10.0.0.9", "FF", "1", "Linux", "", "evil.com", "https://10.0.0.9/")
+        assertTrue(BeefGuard.guardModule(e, h) is RunGuard.Blocked)
+    }
+
+    @Test fun moduleGuardBlocksPageHostOutsideScope() {
+        val e = eng(true, "example.com\n10.0.0.0/24")
+        val h = HookedBrowser("s", true, "10.0.0.9", "FF", "1", "Linux", "", "app.example.com", "https://evil.com/hook")
+        val g = BeefGuard.guardModule(e, h)
+        assertTrue(g is RunGuard.Blocked)
+        assertTrue((g as RunGuard.Blocked).reason.contains("evil.com"))
+    }
+
+    @Test fun moduleGuardAllowsWhenIpDomainAndPageAreInScope() {
+        val e = eng(true, "example.com\n10.0.0.0/24")
+        val h = HookedBrowser("s", true, "10.0.0.9", "FF", "1", "Linux", "", "app.example.com", "https://app.example.com/a")
+        assertEquals(RunGuard.Ok, BeefGuard.guardModule(e, h))
+    }
+
+    @Test fun moduleGuardBlocksWhenNoIdentifierIsPresent() {
+        val e = eng(true, "example.com")
+        val h = HookedBrowser("s", true, "  ", "FF", "1", "Linux", "", "", "   ")
+        assertTrue(BeefGuard.guardModule(e, h) is RunGuard.Blocked)
+    }
+
+    @Test fun pollStopsAndOffersToStopBeefWhenAuthorizationFails() {
+        val now = 5_000L
+        val expired = eng(true, "example.com").copy(authorizationEndsAt = 1_000L)
+        val ended = BeefGuard.pollDecision(expired, now)
+        assertTrue(ended.stopAndOffer)
+        assertTrue(ended.reason!!.contains("expired"))
+        val incomplete = BeefGuard.pollDecision(eng(false, "example.com"), now)
+        assertTrue(incomplete.stopAndOffer)
+        val missing = BeefGuard.pollDecision(null, now)
+        assertTrue(missing.stopAndOffer)
+        assertTrue(missing.reason!!.contains("Select an engagement"))
+        val live = BeefGuard.pollDecision(eng(true, "example.com"), now)
+        assertFalse(live.stopAndOffer)
+        assertNull(live.reason)
+    }
+
+    @Test fun screenRechecksTheGuardBeforeStartConnectLaunchAndPoll() {
+        val src = File("src/main/java/com/victorious/victordrax/beef/BeefScreen.kt").readText()
+        assertTrue(src.contains("BeefGuard.pollDecision"))
+        assertTrue(src.contains("BeefGuard.guardModule"))
+        assertTrue(src.contains("migrateLegacyPassword"))
+        assertTrue(src.contains("Stop BeEF"))
+    }
+
+    @Test fun configToStringRedactsPassword() {
+        val shown = BeefConfig(password = "s3cret-beef").toString()
+        assertFalse(shown.contains("s3cret-beef"))
+        assertTrue(shown.contains("redacted"))
     }
 
     @Test fun commandBuilders() {

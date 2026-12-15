@@ -33,7 +33,7 @@ An Android app (Kotlin + Jetpack Compose) for setting up and driving the **ANDRA
 - **Workflows:** playbooks with `{variables}` stored in Room; a run needs an authorized engagement whose end date has not passed, and an in-scope target. Built in: Nmap service scan, passive host recon (whois/dig), top-ports TCP sweep.
 - **Scan scheduler:** WorkManager with a scope and authorization guard (including the engagement end date) and notifications. A run after the end date is skipped and the schedule is paused.
 - **Findings and reports:** status, tags, evidence and a CVSS 3.1 calculator; executive summary; branded PDF and Markdown export.
-- **BeEF-XSS control panel** and a **MITM proxy console** (`mitmdump` through VictorSuite, with flow import and filters), framed for your own authorized test traffic.
+- **BeEF-XSS control panel** and a **MITM proxy console** (`mitmdump` through VictorSuite, with flow import and filters), framed for your own authorized test traffic. BeEF start, connect, module launch and the hook poll each re-check authorization when they run. A module is refused unless every reported browser IP, domain and page host is inside scope. The saved BeEF password is encrypted on the device. When the authorization window ends, polling stops and the panel offers to stop BeEF.
 - **afos-ng packages:** browse the bundled catalog and run `afos` install/update inside the ANDRAX-NG chroot via VictorSuite (needs a rooted device with the environment installed).
 - **Encrypted backup and restore:** AES-256-GCM with a PBKDF2-HMAC-SHA256 key (210k iterations); merge or replace; a wrong passphrase changes nothing.
 - **VNC desktop launcher**, Glance home-screen widgets, and a Shizuku wireless-debugging pairing helper.
@@ -53,13 +53,21 @@ The capture folder must be reachable by both apps on a real device.
 ## Payload & listener builder
 
 More → **Payload & listener builder**. For **authorized testing only**, tied to an authorized
-engagement. Build an `msfvenom` payload (pick payload type, LHOST/LPORT, output format, optional stock
+engagement. Build an `msfvenom` payload (pick payload type, an in-scope **target**, LHOST/LPORT, output format, optional stock
 encoder + iterations, output folder and filename) and the matching `exploit/multi/handler` listener,
-then hand each to VictorSuite. The builder only *generates* a payload and *starts a listener* for the
+then hand each to VictorSuite. The target is the system under test and must pass the engagement scope
+check; LHOST is your listener address and is not a substitute for that target. The builder only *generates* a payload and *starts a listener* for the
 operator's own test — it has **no** auto-deploy, spreading, persistence or evasion features. Every
-value is validated (payload/format allow-lists, LHOST, LPORT 1–65535, encoder/iterations, filename,
-absolute output path) and the launcher single-quote escapes each argv token. The payload build is
-recorded as a tool run and its output captured (see *Run output capture*).
+value is validated (payload/format allow-lists, target scope, LHOST, LPORT 1–65535, encoder/iterations, filename,
+absolute output path) and the launcher single-quote escapes each argv token. Build and listener both
+reload the engagement and require the full authorization record (who, date, signed document, and an
+end date still ahead) immediately before anything is sent to VictorSuite. The declared target is
+stored on the tool run. The payload build is recorded as a tool run and its output captured (see *Run output capture*).
+
+A payload file already written, and a handler already started, stay in place after the authorization
+window ends. The handler keeps accepting callbacks until you quit `msfconsole`. Delete the payload
+file in VictorSuite and quit `msfconsole` yourself. Opening a tool from its detail page uses the same
+full authorization record. An incomplete record cannot be overridden, and an expired window stays blocked.
 
 ## Screenshots
 
