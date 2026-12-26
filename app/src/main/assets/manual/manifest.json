@@ -2,6 +2,7 @@
   "version": 1,
   "topics": [
     { "id": "getting-started", "title": "Getting started", "section": "Basics", "summary": "What VictorDrax is, the home dashboard, and how to move around the app.", "keywords": ["intro", "overview", "home", "dashboard", "navigation", "start"], "route": "dashboard" },
+    { "id": "lite-mode", "title": "Lite Mode (No-Root)", "section": "Basics", "summary": "Use VictorDrax on an unrooted phone: Lite vs Full mode, built-in scanners, and the same authorization rules.", "keywords": ["lite", "no-root", "unrooted", "tcp", "tls", "dns", "scanner"], "route": "lite/tcp" },
     { "id": "legal", "title": "Legal & authorization", "section": "Basics", "summary": "Authorized-testing-only rules and the legal notice you accept on first run.", "keywords": ["legal", "authorization", "permission", "law", "ethics", "consent", "notice"], "route": "about" },
     { "id": "engagements", "title": "Engagements & scope", "section": "Workflow", "summary": "Create an authorized engagement, record who authorized it, define in-scope targets, and review the hash-chained audit log.", "keywords": ["engagement", "scope", "target", "authorized by", "signed", "document", "cidr", "wildcard", "audit", "hash"], "route": "engagements" },
     { "id": "privileges", "title": "Privilege modes", "section": "Setup", "summary": "Choose how VictorDrax runs elevated commands: root (su), Shizuku, or none.", "keywords": ["root", "su", "shizuku", "privilege", "elevated", "uid", "chroot", "sui"], "route": "settings" },

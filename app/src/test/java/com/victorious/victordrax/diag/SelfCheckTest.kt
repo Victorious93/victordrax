@@ -2,6 +2,7 @@ package com.victorious.victordrax.diag
 
 import com.victorious.victordrax.data.ShellResult
 import com.victorious.victordrax.install.PortableCore
+import com.victorious.victordrax.lite.OperatingMode
 import com.victorious.victordrax.privilege.PrivilegeBackend
 import com.victorious.victordrax.privilege.PrivilegeMode
 import kotlinx.coroutines.runBlocking
@@ -82,6 +83,37 @@ class SelfCheckTest {
         assertTrue(report.markdown.contains("SNAKE Security"))
         assertTrue(report.markdown.contains("Authorized testing only"))
         assertFalse(report.markdown.contains("content://"))
+    }
+
+    @Test fun liteModeMarksFullStackOptionalAndLooksReady() {
+        val lite = SelfCheck.evaluate(
+            SelfCheckInput(
+                sdk = 34,
+                androidRelease = "14",
+                abis = listOf("arm64-v8a"),
+                deviceModel = "Pixel Lite",
+                appVersion = "0.2.0",
+                privilegeMode = PrivilegeMode.AUTO,
+                operatingMode = OperatingMode.AUTO,
+                liteActive = true,
+                notificationsGranted = true,
+                workManagerReady = true,
+                captureDir = "/sdcard/VictorDrax/runs",
+                captureExists = true,
+                captureReadable = true,
+            ),
+        )
+        assertEquals(CheckStatus.PASS, status(lite, "lite"))
+        assertTrue(detail(lite, "lite").contains("Lite Mode (No-Root)"))
+        assertEquals(CheckStatus.OPTIONAL, status(lite, "privilege"))
+        assertEquals(CheckStatus.OPTIONAL, status(lite, "victorsuite"))
+        assertEquals(CheckStatus.OPTIONAL, status(lite, "core"))
+        assertEquals(CheckStatus.OPTIONAL, status(lite, "module"))
+        assertEquals(CheckStatus.OPTIONAL, status(lite, "nmap"))
+        assertEquals(0, lite.failCount)
+        assertTrue(lite.liteReady)
+        assertTrue(lite.markdown.contains("Lite mode ready"))
+        assertTrue(hint(lite, "privilege").contains("Lite mode"))
     }
 
     @Test fun emptyDeviceFailsClosed() {

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.victorious.victordrax.lite.OperatingMode
 import com.victorious.victordrax.privilege.PrivilegeMode
 
 val Context.dataStore by preferencesDataStore(name = "va_settings")
@@ -28,6 +29,8 @@ data class Settings(
     val privilegeMode: PrivilegeMode = PrivilegeMode.AUTO,
     /** Shared dir (reachable by both the app and VictorSuite) where tool runs tee their output logs. */
     val runOutputDir: String = DEFAULT_RUN_OUTPUT_DIR,
+    /** Auto enters Lite mode when root/Shizuku and the ANDRAX-NG core are not both available. */
+    val operatingMode: OperatingMode = OperatingMode.AUTO,
 )
 
 const val DEFAULT_INSTALL_PATH = "/data/local/andrax"
@@ -45,6 +48,7 @@ class SettingsRepo(private val ctx: Context) {
         val vnc = stringPreferencesKey("vnc_display")
         val privilege = stringPreferencesKey("privilege_mode")
         val runDir = stringPreferencesKey("run_output_dir")
+        val operating = stringPreferencesKey("operating_mode")
     }
 
     val settings: Flow<Settings> = ctx.dataStore.data.map { p ->
@@ -59,6 +63,7 @@ class SettingsRepo(private val ctx: Context) {
             vncDisplay = p[K.vnc] ?: ":1",
             privilegeMode = p[K.privilege]?.let { runCatching { PrivilegeMode.valueOf(it) }.getOrNull() } ?: PrivilegeMode.AUTO,
             runOutputDir = p[K.runDir] ?: DEFAULT_RUN_OUTPUT_DIR,
+            operatingMode = p[K.operating]?.let { runCatching { OperatingMode.valueOf(it) }.getOrNull() } ?: OperatingMode.AUTO,
         )
     }
 
@@ -75,4 +80,5 @@ class SettingsRepo(private val ctx: Context) {
     suspend fun setVncDisplay(v: String) = ctx.dataStore.edit { it[K.vnc] = v }
     suspend fun setPrivilegeMode(m: PrivilegeMode) = ctx.dataStore.edit { it[K.privilege] = m.name }
     suspend fun setRunOutputDir(v: String) = ctx.dataStore.edit { it[K.runDir] = v.trim() }
+    suspend fun setOperatingMode(m: OperatingMode) = ctx.dataStore.edit { it[K.operating] = m.name }
 }

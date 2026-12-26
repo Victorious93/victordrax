@@ -22,6 +22,10 @@ import kotlinx.serialization.json.Json
     val form: Boolean = false,
     /** Heavy desktop/Java GUI opened via the VNC desktop (see LaunchSpecs). */
     val launchOnly: Boolean = false,
+    /** Runs on an unrooted phone with no VictorSuite and no ANDRAX-NG core. */
+    val liteReady: Boolean = false,
+    /** In-app route for a Lite tool, for example lite/tcp. Blank for ANDRAX-NG tools. */
+    val liteRoute: String = "",
 ) {
     val docsUrl: String get() = docs.ifBlank { upstream }
 }
@@ -39,12 +43,23 @@ object ToolCatalog {
         return c
     }
 
-    fun filter(tools: List<Tool>, query: String, category: String?, favorites: Set<String>, favoritesOnly: Boolean): List<Tool> {
+    fun filter(
+        tools: List<Tool>,
+        query: String,
+        category: String?,
+        favorites: Set<String>,
+        favoritesOnly: Boolean,
+        liteOnly: Boolean = false,
+    ): List<Tool> {
         val q = query.trim().lowercase()
         return tools.filter { t ->
             (category == null || t.category == category) &&
                 (!favoritesOnly || t.id in favorites) &&
+                (!liteOnly || t.liteReady) &&
                 (q.isEmpty() || t.name.lowercase().contains(q) || t.description.lowercase().contains(q) || t.id.contains(q))
         }.sortedWith(compareByDescending<Tool> { it.id in favorites }.thenBy { it.name.lowercase() })
     }
+
+    fun requirementLabel(tool: Tool): String =
+        if (tool.liteReady) "Lite (No-Root)" else "Needs Root / Core"
 }

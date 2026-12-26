@@ -20,6 +20,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | `findings/`, `report/` | Findings, evidence, CVSS 3.1 calculator, PDF and Markdown reports |
 | `cve/` | Offline CVE/advisory catalog, matcher, SAF import, lookup screen |
 | `ai/` | Explain-only triage helper: offline assistant, optional local endpoint, encrypted API key |
+| `lite/` | Lite Mode (No-Root): operating-mode detection, TCP connect scanner, HTTP/TLS inspector, DNS lookup, shared engagement gate |
 | `beef/`, `mitm/` | BeEF-XSS control panel and `mitmdump` console (through VictorSuite) |
 | `afos/` | afos-ng package catalog and install/update inside the chroot |
 | `install/` | Portable core install (local `*.tar.xz.cpt` via VictorSuite tar/xz) and the URL rootfs worker. Automatic download is still planned |
@@ -39,6 +40,10 @@ Tool form / workflow / schedule / payload builder / BeEF
   -> TerminalLauncher -> VictorSuite RUN_COMMAND -> ANDRAX-NG chroot (when installed)
   -> RunCapture: output teed to <capture folder>/<run>.log + exit sentinel -> imported into tool_runs
 ```
+
+Lite tools (TCP connect, HTTP/TLS, DNS) run inside the app with no VictorSuite and no ANDRAX-NG core.
+They still reload the engagement, require full authorization and an in-scope target, warn when a
+hostname resolves outside IP/CIDR scope, and write every launch or refusal to the audit log.
 
 The payload builder and the BeEF panel reload the engagement and call `Authorization.denial` at the
 moment of the action. The payload builder requires an in-scope target (recorded on the tool run, not

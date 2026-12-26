@@ -36,6 +36,10 @@
   {
    "id": "sniff",
    "name": "Sniffing & Spoofing"
+  },
+  {
+   "id": "lite",
+   "name": "Lite (No-Root)"
   }
  ],
  "tools": [
@@ -293,6 +297,39 @@
    "docs": "https://www.wireshark.org/docs/",
    "topTen": true,
    "launchOnly": true
+  },
+  {
+   "id": "tcp-connect",
+   "name": "TCP Connect Port Scanner",
+   "category": "lite",
+   "description": "Pure-Kotlin TCP connect scan of an in-scope host. No root, Shizuku, or ANDRAX-NG core.",
+   "usage": "Open the Lite scanner, pick Web / Top 20 / custom ports, then scan an in-scope host.",
+   "command": "lite tcp-connect",
+   "upstream": "https://github.com/Victorious93/victordrax",
+   "liteReady": true,
+   "liteRoute": "lite/tcp"
+  },
+  {
+   "id": "http-tls",
+   "name": "HTTP/HTTPS Header & TLS Inspector",
+   "category": "lite",
+   "description": "Inspect an in-scope URL's status, security headers, and TLS certificate. No root required.",
+   "usage": "Open the inspector and enter an in-scope http:// or https:// URL.",
+   "command": "lite http-tls",
+   "upstream": "https://github.com/Victorious93/victordrax",
+   "liteReady": true,
+   "liteRoute": "lite/http"
+  },
+  {
+   "id": "dns-lookup",
+   "name": "DNS Lookup Inspector",
+   "category": "lite",
+   "description": "Resolve A, AAAA, and PTR records and mark each IP against engagement IP/CIDR scope.",
+   "usage": "Open the inspector and enter an in-scope hostname or IP.",
+   "command": "lite dns-lookup",
+   "upstream": "https://github.com/Victorious93/victordrax",
+   "liteReady": true,
+   "liteRoute": "lite/dns"
   }
  ]
 }

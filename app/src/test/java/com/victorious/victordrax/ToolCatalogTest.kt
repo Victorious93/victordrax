@@ -11,7 +11,7 @@ class ToolCatalogTest {
     @Test fun bundledCatalogParses() {
         val c = ToolCatalog.parse(asset())
         assertTrue(c.tools.size >= 15)
-        assertTrue(c.categories.map { it.id }.containsAll(listOf("info", "scan", "wireless", "web", "exploit", "password", "forensics")))
+        assertTrue(c.categories.map { it.id }.containsAll(listOf("info", "scan", "wireless", "web", "exploit", "password", "forensics", "lite")))
         assertTrue(c.tools.all { it.upstream.startsWith("https://") })
     }
 

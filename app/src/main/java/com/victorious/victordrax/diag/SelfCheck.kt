@@ -4,10 +4,11 @@ import com.victorious.victordrax.data.DEFAULT_INSTALL_PATH
 import com.victorious.victordrax.data.DEFAULT_RUN_OUTPUT_DIR
 import com.victorious.victordrax.data.Validation
 import com.victorious.victordrax.install.PortableCore
+import com.victorious.victordrax.lite.OperatingMode
 import com.victorious.victordrax.privilege.PrivilegeBackend
 import com.victorious.victordrax.privilege.PrivilegeMode
 
-enum class CheckStatus(val label: String) { PASS("Pass"), WARN("Warn"), FAIL("Fail") }
+enum class CheckStatus(val label: String) { PASS("Pass"), WARN("Warn"), FAIL("Fail"), OPTIONAL("Optional") }
 
 data class CheckItem(
     val id: String,
@@ -24,6 +25,8 @@ data class SelfCheckReport(
     val passCount: Int get() = checks.count { it.status == CheckStatus.PASS }
     val warnCount: Int get() = checks.count { it.status == CheckStatus.WARN }
     val failCount: Int get() = checks.count { it.status == CheckStatus.FAIL }
+    val optionalCount: Int get() = checks.count { it.status == CheckStatus.OPTIONAL }
+    val liteReady: Boolean get() = failCount == 0 && checks.any { it.id == "lite" && it.status == CheckStatus.PASS }
 }
 
 /**
@@ -68,6 +71,8 @@ data class SelfCheckInput(
     val nmapVersion: String? = null,
     val nmapChrootBinary: Boolean = false,
     val nmapChrootVersion: String? = null,
+    val operatingMode: OperatingMode = OperatingMode.AUTO,
+    val liteActive: Boolean = false,
 )
 
 /**
@@ -91,17 +96,18 @@ object SelfCheck {
 
     fun evaluate(raw: SelfCheckInput): SelfCheckReport {
         val input = sanitize(raw)
-        val checks = listOf(
-            android(input),
-            privilege(input),
-            victorSuite(input),
-            core(input),
-            toolbox(input),
-            module(input),
-            storage(input),
-            schedules(input),
-            nmap(input),
-        )
+        val checks = buildList {
+            if (input.liteActive) add(liteReady(input))
+            add(android(input))
+            add(privilege(input))
+            add(victorSuite(input))
+            add(core(input))
+            add(toolbox(input))
+            add(module(input))
+            add(storage(input))
+            add(schedules(input))
+            add(nmap(input))
+        }
         return SelfCheckReport(checks, markdown(input, checks))
     }
 
@@ -171,6 +177,15 @@ object SelfCheck {
         return CheckItem("android", "Android version and ABI", status, detail, hint)
     }
 
+    private fun liteReady(input: SelfCheckInput): CheckItem {
+        val detail = "Lite Mode (No-Root) is active (${input.operatingMode.label}). " +
+            "TCP connect scanner, HTTP/TLS inspector, DNS lookup, Nmap XML import, findings, " +
+            "offline CVE lookup, explain-only AI helper, audit log, and reports work without su, Shizuku, or the ANDRAX-NG core."
+        val hint = if (input.sdk >= MIN_SDK) "" else "VictorDrax needs Android 8 (API 26) or newer."
+        val status = if (input.sdk >= MIN_SDK) CheckStatus.PASS else CheckStatus.FAIL
+        return CheckItem("lite", "Lite mode ready", status, detail, hint)
+    }
+
     private fun privilege(input: SelfCheckInput): CheckItem {
         val shizukuRoot = input.shizukuGranted && input.shizukuUid == 0
         val shizukuAdb = input.shizukuGranted && input.shizukuUid != 0
@@ -207,6 +222,15 @@ object SelfCheck {
             else -> CheckStatus.FAIL to
                 "No root (su) or Shizuku was found. Install Magisk, KernelSU, or APatch, or install Shizuku and grant it in Settings."
         }
+        if (input.liteActive && status != CheckStatus.PASS) {
+            return CheckItem(
+                "privilege",
+                "Privilege",
+                CheckStatus.OPTIONAL,
+                "$detail Optional for Full mode.",
+                "Lite mode does not need root or Shizuku. Install su or Shizuku only if you want Full mode.",
+            )
+        }
         return CheckItem("privilege", "Privilege", status, detail, hint)
     }
 
@@ -227,6 +251,15 @@ object SelfCheck {
                 CheckStatus.PASS,
                 "VictorSuite $version is installed. RUN_COMMAND is granted.",
                 "",
+            )
+        }
+        if (input.liteActive && status != CheckStatus.PASS) {
+            return CheckItem(
+                "victorsuite",
+                "VictorSuite",
+                CheckStatus.OPTIONAL,
+                "$detail Optional for Full mode.",
+                "Lite tools run inside VictorDrax. Install VictorSuite only if you want Full-mode terminal launches.",
             )
         }
         return CheckItem("victorsuite", "VictorSuite", status, detail, hint)
@@ -265,6 +298,15 @@ object SelfCheck {
                 CheckStatus.FAIL,
                 "No core marker at $path, and no .tar.xz.cpt archive in Download.",
                 "Download the official ANDRAX-NG Portable package from SNAKE Security only. Unzip it and place the .tar.xz.cpt file in Download, then unpack it from Install environment.",
+            )
+        }
+        if (input.liteActive && status != CheckStatus.PASS) {
+            return CheckItem(
+                "core",
+                "ANDRAX-NG core",
+                CheckStatus.OPTIONAL,
+                "$detail Optional for Full mode.",
+                "Lite mode does not need the ANDRAX-NG core. Unpack it only if you want Full-mode tools.",
             )
         }
         return CheckItem("core", "ANDRAX-NG core", status, detail, hint)
@@ -323,6 +365,15 @@ object SelfCheck {
                 CheckStatus.WARN,
                 "The optional root module is not installed.",
                 "The app works without it. For this device test, flash victordrax-root-module from the CI artifact in Magisk, KernelSU, or APatch, then reboot.",
+            )
+        }
+        if (input.liteActive && status != CheckStatus.PASS) {
+            return CheckItem(
+                "module",
+                "Root module",
+                CheckStatus.OPTIONAL,
+                "$detail Optional for Full mode.",
+                "The root module is optional. Lite mode does not use it.",
             )
         }
         return CheckItem("module", "Root module", status, detail, hint)
@@ -402,6 +453,15 @@ object SelfCheck {
             else -> CheckStatus.WARN to
                 "nmap was not found. It ships inside the ANDRAX-NG core. Unpack the core, then run Self-check again."
         }
+        if (input.liteActive && status != CheckStatus.PASS) {
+            return CheckItem(
+                "nmap",
+                "nmap",
+                CheckStatus.OPTIONAL,
+                "$detail Optional for Full mode. Lite mode uses the built-in TCP connect scanner.",
+                "Install nmap with the ANDRAX-NG core only if you want Full-mode scans. You can still import Nmap XML.",
+            )
+        }
         return CheckItem("nmap", "nmap", status, detail, hint)
     }
 
@@ -433,7 +493,8 @@ object SelfCheck {
         val pass = checks.count { it.status == CheckStatus.PASS }
         val warn = checks.count { it.status == CheckStatus.WARN }
         val fail = checks.count { it.status == CheckStatus.FAIL }
-        appendLine("$pass pass, $warn warn, $fail fail.")
+        val optional = checks.count { it.status == CheckStatus.OPTIONAL }
+        appendLine("$pass pass, $warn warn, $fail fail, $optional optional.")
         appendLine()
         for (item in checks) {
             appendLine("## ${item.title}")

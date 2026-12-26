@@ -1,6 +1,7 @@
 package com.victorious.victordrax
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -38,6 +39,9 @@ import com.victorious.victordrax.engage.EngagementListScreen
 import com.victorious.victordrax.install.InstallScreen
 import com.victorious.victordrax.install.ToolboxProbe
 import com.victorious.victordrax.install.ToolboxStatus
+import com.victorious.victordrax.lite.LiteCapabilities
+import com.victorious.victordrax.lite.LiteMode
+import com.victorious.victordrax.lite.OperatingMode
 import com.victorious.victordrax.terminal.TerminalScreen
 import com.victorious.victordrax.tools.ToolDetailScreen
 import com.victorious.victordrax.tools.ToolFormScreen
@@ -112,6 +116,7 @@ fun FirstRunScreen(onAccept: () -> Unit) {
 }
 
 private data class Dest(val route: String, val label: String, val icon: ImageVector)
+private data class MoreItem(val label: String, val icon: ImageVector, val route: String, val liteReady: Boolean)
 private val primaryDests = listOf(
     Dest("dashboard", "Home", Icons.Default.Dashboard), Dest("tools", "Tools", Icons.Default.Build),
     Dest("terminal", "Terminal", Icons.Default.Terminal), Dest("engagements", "Engage", Icons.Default.Assignment),
@@ -125,9 +130,9 @@ fun AppShell(settings: Settings, repo: SettingsRepo, prefs: Prefs, pendingRoute:
     fun go(route: String) = nav.navigate(route) { launchSingleTop = true; popUpTo("dashboard") { saveState = true }; restoreState = true }
     LaunchedEffect(pendingRoute.value) { pendingRoute.value?.let { go(it); pendingRoute.value = null } }
     val selected = primaryDests.firstOrNull { current?.startsWith(it.route) == true }?.route
-?: if (current in listOf("install", "desktop", "settings", "about", "workflows", "packages", "backup", "beef", "payload", "manual", "mitm", "network", "schedules", "wireless", "selfcheck") || current?.startsWith("playbook/") == true) "more" else if (current?.startsWith("tool/") == true) "tools"
+?: if (current in listOf("install", "desktop", "settings", "about", "workflows", "packages", "backup", "beef", "payload", "manual", "mitm", "network", "schedules", "wireless", "selfcheck") || current?.startsWith("playbook/") == true || current?.startsWith("lite/") == true) "more" else if (current?.startsWith("tool/") == true) "tools"
         else if (current?.startsWith("engagement/") == true || current?.startsWith("scan/") == true) "engagements"
-        else if (current == "cve") "more" else null
+        else if (current == "cve" || current?.startsWith("cve/") == true) "more" else null
 
     BoxWithConstraints {
         val wide = maxWidth >= 600.dp
@@ -153,7 +158,7 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
         popEnterTransition = { fadeIn(tween(250)) + slideInHorizontally(tween(300)) { -it / 8 } },
         popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(300)) { it / 8 } }) {
         composable("dashboard") { DashboardScreen(settings, go) }
-        composable("tools") { ToolLibraryScreen(settings, repo) { nav.navigate("tool/$it") } }
+        composable("tools") { ToolLibraryScreen(settings, repo, open = { nav.navigate("tool/$it") }, openRoute = { nav.navigate(it) }) }
         composable("tool/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
             ToolDetailScreen(it.arguments?.getString("id") ?: "", settings, repo, openScreen = { r -> nav.navigate(r) })
         }
@@ -187,6 +192,12 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
             com.victorious.victordrax.ai.AiHelperScreen(it.arguments?.getLong("id") ?: 0, it.arguments?.getLong("fid") ?: 0)
         }
         composable("cve") { com.victorious.victordrax.cve.CveLookupScreen() }
+        composable("cve/{q}", listOf(navArgument("q") { type = NavType.StringType })) {
+            com.victorious.victordrax.cve.CveLookupScreen(initialQuery = it.arguments?.getString("q").orEmpty())
+        }
+        composable("lite/tcp") { com.victorious.victordrax.lite.TcpConnectScreen(settings) { q -> nav.navigate("cve/${Uri.encode(q)}") } }
+        composable("lite/http") { com.victorious.victordrax.lite.HttpTlsScreen(settings) }
+        composable("lite/dns") { com.victorious.victordrax.lite.DnsLookupScreen(settings) }
         composable("engagement/{id}/export", listOf(navArgument("id") { type = NavType.LongType })) {
             com.victorious.victordrax.report.ReportExportScreen(it.arguments?.getLong("id") ?: 0)
         }
@@ -225,17 +236,33 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
 fun MoreScreen(go: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GradientTitle("More")
-        listOf(Triple("Self-check", Icons.Default.HealthAndSafety, "selfcheck"), Triple("Workflows", Icons.Default.PlaylistPlay, "workflows"), Triple("Scan scheduler", Icons.Default.Schedule, "schedules"), Triple("Packages (afos-ng)", Icons.Default.Inventory, "packages"),
-            Triple("Install environment", Icons.Default.Download, "install"), Triple("Desktop (VNC)", Icons.Default.DesktopWindows, "desktop"),
-            Triple("Backup & restore", Icons.Default.Lock, "backup"),
-            Triple("BeEF-XSS control panel", Icons.Default.BugReport, "beef"),
-            Triple("Payload & listener builder", Icons.Default.Memory, "payload"),
-            Triple("Offline CVE lookup", Icons.Default.Search, "cve"),
-            Triple("Manual / Help", Icons.Default.MenuBook, "manual"),
-            Triple("MITM proxy console", Icons.Default.SwapHoriz, "mitm"),
-            Triple("Network discovery", Icons.Default.TravelExplore, "network"),
-            Triple("Settings", Icons.Default.Settings, "settings"), Triple("About & legal", Icons.Default.Info, "about"))
-            .forEach { (l, i, r) -> QuickTile(l, i, Modifier.fillMaxWidth()) { go(r) } }
+        Text("Lite (No-Root) screens work without su, Shizuku, or the ANDRAX-NG core. Other tiles need Root / Core.",
+            style = MaterialTheme.typography.bodySmall)
+        listOf(
+            MoreItem("TCP Connect Port Scanner", Icons.Default.Lan, "lite/tcp", true),
+            MoreItem("HTTP/TLS Inspector", Icons.Default.Http, "lite/http", true),
+            MoreItem("DNS Lookup Inspector", Icons.Default.Dns, "lite/dns", true),
+            MoreItem("Offline CVE lookup", Icons.Default.Search, "cve", true),
+            MoreItem("Self-check", Icons.Default.HealthAndSafety, "selfcheck", true),
+            MoreItem("Manual / Help", Icons.Default.MenuBook, "manual", true),
+            MoreItem("Backup & restore", Icons.Default.Lock, "backup", true),
+            MoreItem("Settings", Icons.Default.Settings, "settings", true),
+            MoreItem("About & legal", Icons.Default.Info, "about", true),
+            MoreItem("Workflows", Icons.Default.PlaylistPlay, "workflows", false),
+            MoreItem("Scan scheduler", Icons.Default.Schedule, "schedules", false),
+            MoreItem("Packages (afos-ng)", Icons.Default.Inventory, "packages", false),
+            MoreItem("Install environment", Icons.Default.Download, "install", false),
+            MoreItem("Desktop (VNC)", Icons.Default.DesktopWindows, "desktop", false),
+            MoreItem("BeEF-XSS control panel", Icons.Default.BugReport, "beef", false),
+            MoreItem("Payload & listener builder", Icons.Default.Memory, "payload", false),
+            MoreItem("MITM proxy console", Icons.Default.SwapHoriz, "mitm", false),
+            MoreItem("Network discovery", Icons.Default.TravelExplore, "network", false),
+        ).forEach { item ->
+            Column {
+                QuickTile(item.label, item.icon, Modifier.fillMaxWidth()) { go(item.route) }
+                RequirementBadge(item.liteReady)
+            }
+        }
     }
 }
 
@@ -262,6 +289,32 @@ fun SettingsScreen(
     val snap = remember(settings.privilegeMode, shizukuStatus) { Privilege.snapshot(ctx, settings.privilegeMode) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle("Settings")
+        Section("Operating mode") {
+            val caps = remember(settings.operatingMode, settings.envInstalled, settings.installPath, shizukuStatus) {
+                LiteCapabilities.read(ctx, settings)
+            }
+            val lite = LiteMode.isLite(settings.operatingMode, caps)
+            Text(
+                "Lite mode runs the built-in no-root toolkit with no su, Shizuku, or ANDRAX-NG core. " +
+                    "Full mode is for a rooted or Shizuku phone with the core installed. Auto is the default.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(6.dp))
+            OperatingMode.entries.forEach { m ->
+                Row {
+                    RadioButton(settings.operatingMode == m, { scope.launch { repo.setOperatingMode(m) } })
+                    Column(Modifier.padding(top = 8.dp, end = 8.dp)) {
+                        Text(m.label)
+                        Text(m.description, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            Text(
+                if (lite) "Active: Lite Mode (No-Root)" else "Active: Full mode (Root / Shizuku + ANDRAX-NG)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Section("Self-check") {
             Text(
                 "Read-only checks for this phone: Android, root or Shizuku, VictorSuite, the ANDRAX-NG core, " +

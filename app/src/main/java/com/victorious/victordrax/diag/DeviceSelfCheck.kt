@@ -14,6 +14,8 @@ import com.victorious.victordrax.data.Validation
 import com.victorious.victordrax.install.PortableCore
 import com.victorious.victordrax.install.PortableScan
 import com.victorious.victordrax.install.ToolboxProbe
+import com.victorious.victordrax.lite.LiteCapabilities
+import com.victorious.victordrax.lite.LiteMode
 import com.victorious.victordrax.privilege.Privilege
 import com.victorious.victordrax.privilege.PrivilegeBackend
 import com.victorious.victordrax.privilege.PrivilegeMode
@@ -33,6 +35,8 @@ import java.util.concurrent.TimeUnit
 object DeviceSelfCheck {
     suspend fun collect(ctx: Context, settings: Settings): SelfCheckReport = withContext(Dispatchers.IO) {
         val snap = Privilege.snapshot(ctx, settings.privilegeMode)
+        val caps = LiteCapabilities.read(ctx, settings)
+        val liteActive = LiteMode.isLite(settings.operatingMode, caps)
         val shell = PrivilegeDiagShell(settings.privilegeMode)
         val probe = DiagProbe.run(
             shell,
@@ -83,6 +87,8 @@ object DeviceSelfCheck {
                 nmapChrootBinary = install.isNotEmpty() &&
                     ("$install/usr/bin/nmap" in merged || "$install/bin/nmap" in merged),
                 nmapChrootVersion = probe.nmapChrootVersion,
+                operatingMode = settings.operatingMode,
+                liteActive = liteActive,
             ),
         )
     }

@@ -16,7 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.data.Settings
+import com.victorious.victordrax.lite.LiteCapabilities
+import com.victorious.victordrax.lite.LiteMode
 import com.victorious.victordrax.ui.GradientTitle
+import com.victorious.victordrax.ui.LiteModeBanner
 import com.victorious.victordrax.ui.NeonCard
 import com.victorious.victordrax.ui.QuickTile
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +47,10 @@ fun DashboardScreen(settings: Settings, navigate: (String) -> Unit) {
     LazyVerticalGrid(GridCells.Adaptive(160.dp), Modifier.fillMaxSize().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.padding(top = 12.dp)) {
-            GradientTitle("Dashboard"); Text("Live · refreshes every 2 s", style = MaterialTheme.typography.bodySmall) } }
+            GradientTitle("Dashboard"); Text("Live · refreshes every 2 s", style = MaterialTheme.typography.bodySmall)
+            val caps = LiteCapabilities.read(ctx, settings)
+            LiteMode.bannerText(settings.operatingMode, caps)?.let { LiteModeBanner(it) }
+        } }
         if (s == null) { item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }; return@LazyVerticalGrid }
         item { StatCard("CPU", s.cpuLoadPct?.let { "$it% (est.)" } ?: "${s.cpuCores} cores", s.cpuLoadPct?.div(100f),
             "${s.cpuCores} cores" + (s.cpuMhz?.let { " · $it MHz avg" } ?: "")) }
@@ -59,6 +65,9 @@ fun DashboardScreen(settings: Settings, navigate: (String) -> Unit) {
         item(span = { GridItemSpan(maxLineSpan) }) { Text("Quick actions", Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.primary) }
         item { QuickTile("Terminal", Icons.Default.Terminal) { navigate("terminal") } }
         item { QuickTile("Tool library", Icons.Default.Build) { navigate("tools") } }
+        item { QuickTile("TCP scanner", Icons.Default.Lan) { navigate("lite/tcp") } }
+        item { QuickTile("HTTP / TLS", Icons.Default.Http) { navigate("lite/http") } }
+        item { QuickTile("DNS lookup", Icons.Default.Dns) { navigate("lite/dns") } }
         item { QuickTile("Engagements", Icons.Default.Assignment) { navigate("engagements") } }
         item { QuickTile("Install env", Icons.Default.Download) { navigate("install") } }
         item { QuickTile("Desktop (VNC)", Icons.Default.DesktopWindows) { navigate("desktop") } }
