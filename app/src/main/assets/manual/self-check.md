@@ -2,7 +2,9 @@
 
 **More → Self-check**, or **Settings → Open self-check**.
 
-Self-check looks at this phone only. Each row is **Pass**, **Warn**, or **Fail**, with a short hint when something needs a fix. **Run again** repeats the checks. **Copy report** and **Share** export Markdown.
+Self-check looks at this phone only. Each row is **Pass**, **Warn**, **Fail**, or **Optional**, with a short hint when something needs a fix. **Run again** repeats the checks. **Copy report** and **Share** export Markdown.
+
+When Lite Mode (No-Root) is active, the top of the report says **Lite mode ready**. Root, Shizuku, VictorSuite, the ANDRAX-NG core, the root module, and nmap are marked Optional for Full mode.
 
 The report includes the device model and version numbers. It does not include engagement names, authorization documents, targets, or scan output.
 

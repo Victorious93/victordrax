@@ -1,6 +1,6 @@
 # Running tools
 
-The **Tools** tab is the Kali tool library. Tools are grouped by category and marked as Kali **Top 10** where applicable. Search and filter by name, favorites or category.
+The **Tools** tab is the tool library. Tools are grouped by category and marked as Kali **Top 10** where applicable. Each row is badged **Lite (No-Root)** or **Needs Root / Core**. Search and filter by name, favorites, category, or **Lite-ready only**. Lite tools open inside VictorDrax. See **Lite Mode (No-Root)**.
 
 ## Three kinds of tool
 - **GUI form tools** — tools with a full data-driven form (for example nmap). You fill fields, VictorDrax builds a safe, argv-escaped command, and runs it through the terminal. The target must be in scope.

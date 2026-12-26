@@ -103,6 +103,9 @@ class ScreenshotTest {
             "20_audit_log" to "engagement/$engId/audit",
             "21_cve_lookup" to "cve",
             "22_ai_triage" to "engagement/$engId/triage",
+            "23_lite_tcp" to "lite/tcp",
+            "24_lite_http" to "lite/http",
+            "25_lite_dns" to "lite/dns",
         )
         for ((name, r) in routes) { route.value = r; shot(dir, name) }
     }

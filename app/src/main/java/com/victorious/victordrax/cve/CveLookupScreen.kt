@@ -29,10 +29,10 @@ import com.victorious.victordrax.ui.GradientTitle
 import com.victorious.victordrax.ui.Section
 
 @Composable
-fun CveLookupScreen() {
+fun CveLookupScreen(initialQuery: String = "") {
     val ctx = LocalContext.current
     var catalog by remember { mutableStateOf(runCatching { CveStore.merged(ctx) }.getOrNull()) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
     var selected by remember { mutableStateOf<CveEntry?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     val imported = remember(catalog) { CveStore.imported(ctx) != null }

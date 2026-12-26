@@ -51,7 +51,7 @@ fun SelfCheckScreen(settings: Settings) {
     var note by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(generation, settings.installPath, settings.privilegeMode, settings.runOutputDir) {
+    LaunchedEffect(generation, settings.installPath, settings.privilegeMode, settings.runOutputDir, settings.operatingMode, settings.envInstalled) {
         running = true
         note = null
         report = runCatching { DeviceSelfCheck.collect(ctx, settings) }
@@ -118,8 +118,11 @@ fun SelfCheckScreen(settings: Settings) {
         note?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         val current = report
         if (current != null) {
+            if (current.liteReady) {
+                Text("Lite mode ready", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            }
             Text(
-                "${current.passCount} pass, ${current.warnCount} warn, ${current.failCount} fail",
+                "${current.passCount} pass, ${current.warnCount} warn, ${current.failCount} fail, ${current.optionalCount} optional",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -156,4 +159,5 @@ private fun statusColor(status: CheckStatus): Color = when (status) {
     CheckStatus.PASS -> MaterialTheme.colorScheme.primary
     CheckStatus.WARN -> MaterialTheme.colorScheme.secondary
     CheckStatus.FAIL -> MaterialTheme.colorScheme.error
+    CheckStatus.OPTIONAL -> MaterialTheme.colorScheme.primary
 }

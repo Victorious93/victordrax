@@ -16,7 +16,7 @@ class ManualTest {
         listOf(
             "getting-started", "legal", "engagements", "privileges", "shizuku-wireless",
             "terminal", "tools", "findings", "cve-lookup", "ai-helper", "reports", "scheduler", "beef", "afos",
-            "vnc", "backup", "installer", "troubleshooting", "self-check",
+            "vnc", "backup", "installer", "troubleshooting", "self-check", "lite-mode",
         ).forEach { assertTrue("missing topic $it", it in ids) }
     }
 
@@ -61,6 +61,7 @@ class ManualTest {
         val known = setOf(
             "dashboard", "tools", "terminal", "engagements", "settings", "about",
             "schedules", "wireless", "beef", "packages", "desktop", "backup", "install", "selfcheck", "cve",
+            "lite/tcp", "lite/http", "lite/dns",
         )
         topics.mapNotNull { it.route }.forEach { assertTrue("unknown route $it", it in known) }
     }

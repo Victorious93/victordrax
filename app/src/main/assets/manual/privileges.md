@@ -1,6 +1,6 @@
 # Privilege modes
 
-VictorDrax can run elevated shell commands (installer, VNC, diagnostics) through one of several backends. Choose the mode in **Settings → Privilege mode**.
+VictorDrax can run elevated shell commands (installer, VNC, diagnostics) through one of several backends. Choose the mode in **Settings → Privilege mode**. Operating mode (Auto / Full / Lite) is separate: Lite Mode (No-Root) does not need an elevated backend. See **Lite Mode (No-Root)**.
 
 ## Modes
 - **Auto** — prefer root (`su`) if available, then Shizuku, then unprivileged.

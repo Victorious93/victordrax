@@ -25,8 +25,9 @@ An Android app (Kotlin + Jetpack Compose) for setting up and driving the **ANDRA
 
 ## Features
 
+- **Lite Mode (No-Root):** on an unrooted phone with no su, no Shizuku, and no ANDRAX-NG core, Auto enters Lite mode. Settings can force Auto, Full, or Lite. Lite tools are badged **Lite (No-Root)**; ANDRAX-NG tools are badged **Needs Root / Core**. The catalog has a Lite-ready filter. Built-in tools: TCP connect port scanner, HTTP/HTTPS header and TLS inspector, and DNS lookup. Nmap XML import, findings, offline CVE lookup, the explain-only AI helper, the audit log, and Markdown/PDF reports also work without root. Every Lite launch still needs an authorized, in-scope engagement with an end date that has not passed, and every launch or refusal is written to the audit log.
 - **Status and install:** shows root (`su`) detection, CPU architecture and free storage, and installs an official ANDRAX-NG Portable `*.tar.xz.cpt` from Download via VictorSuite (BusyBox is detected, not bundled). See [docs/install-core.md](docs/install-core.md). *Fully automatic download of ANDRAX-NG is **Planned**.*
-- **Self-check:** More → Self-check (also Settings) runs read-only device checks and copies a Markdown report. The first rooted-phone checklist is [docs/device-test.md](docs/device-test.md).
+- **Self-check:** More → Self-check (also Settings) runs read-only device checks and copies a Markdown report. In Lite mode the summary says **Lite mode ready**, and root, Shizuku, the root module, and the ANDRAX-NG core are marked Optional (for Full mode). The first rooted-phone checklist is [docs/device-test.md](docs/device-test.md).
 - **Engagements and scope:** authorization on record (who, date, signed document, and an end date), scope validation for hostnames, IPv4, IPv6 and CIDR, and an argv-safe command launcher. A hostname is resolved again when a tool or workflow run starts; if an address is outside the IP/CIDR scope, the app warns and asks you to confirm. Imported scan hosts outside scope are flagged and are not saved as findings unless you confirm. Runs stop, and schedules pause, after the end date. Each engagement keeps an append-only, hash-chained audit log of authorization, scope, gate decisions and findings. Open it from the engagement screen to verify the chain and copy or export the log. Secrets and passwords are not written to the log.
 - **Kali Top 10 tool screens:** forms for Nmap, sqlmap, THC Hydra, John the Ripper, Aircrack-ng and OWASP ZAP; a Metasploit resource builder; launch-only Burp Suite, Maltego and Wireshark in the VNC desktop. See [docs/top10-tools.md](docs/top10-tools.md).
 - **Scan viewer and network discovery:** import nmap XML (`-oX`, XXE-hardened), grepable (`-oG`), JSON or CSV; sortable, filterable tables and host cards with one-tap "create finding". Hosts outside the engagement scope are marked, and saving one as a finding asks you to confirm.
@@ -85,7 +86,7 @@ Rendered headlessly with Robolectric (not on a device). Shots of the main screen
 
 ## Install
 
-No release is published yet. Download the debug APK from the latest [Android CI run](https://github.com/Victorious93/victordrax/actions/workflows/android.yml) (`victordrax-debug-apk` artifact). minSdk 26. ANDRAX-NG chroot install and the VNC desktop need **uid 0**: Magisk `su`, or Shizuku via [Sui](https://github.com/RikkaApps/Sui).
+No release is published yet. Download the debug APK from the latest [Android CI run](https://github.com/Victorious93/victordrax/actions/workflows/android.yml) (`victordrax-debug-apk` artifact). minSdk 26. Lite Mode (No-Root) runs on a stock phone. ANDRAX-NG chroot install and the VNC desktop need **uid 0**: Magisk `su`, or Shizuku via [Sui](https://github.com/RikkaApps/Sui).
 
 ## Build from source
 
@@ -101,7 +102,7 @@ The APK lands in `app/build/outputs/apk/debug/`. `keystore/debug.keystore` is a 
 
 ## Privilege modes and permissions
 
-**Auto** mode prefers root, then [Shizuku](https://shizuku.rikka.app/) (an elevated-shell backend, not bundled; install it separately and grant permission in Settings), then unprivileged. Declared permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` (data sync), `com.termux.permission.RUN_COMMAND` and `moe.shizuku.manager.permission.API_V23`.
+**Operating mode** (Settings) is Auto, Full, or Lite. Auto enters **Lite Mode (No-Root)** unless an elevated backend (`su` or Shizuku) and the ANDRAX-NG core are both present. **Privilege mode** is separate: Auto prefers root, then [Shizuku](https://shizuku.rikka.app/) (an elevated-shell backend, not bundled; install it separately and grant permission in Settings), then unprivileged. Declared permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` (data sync), `com.termux.permission.RUN_COMMAND` and `moe.shizuku.manager.permission.API_V23`.
 
 ## Terminal: VictorSuite
 

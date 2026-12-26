@@ -29,6 +29,7 @@ Checklist: [docs/device-test.md](docs/device-test.md). More → Self-check is th
       and include that trail in the Markdown and PDF engagement report.
 - [x] Offline CVE and remediation lookup, with finding/Nmap matching and an optional local JSON pack import.
 - [x] Explain-only AI triage and writing helper (offline assistant by default; optional local endpoint).
+- [x] Lite Mode (No-Root): Auto / Full / Lite operating mode, catalog badges and Lite-ready filter, built-in TCP connect scanner, HTTP/TLS inspector, and DNS lookup, with the same authorization, scope, end-date, and audit-log gates. Self-check reports Lite mode ready and marks the Full-mode stack Optional.
 
 ## D3 — Planned features
 

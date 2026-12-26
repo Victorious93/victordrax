@@ -22,6 +22,9 @@ import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.terminal.*
 import com.victorious.victordrax.findings.FindingsRepo
 import com.victorious.victordrax.capture.RunOutputStore
+import com.victorious.victordrax.lite.LiteCapabilities
+import com.victorious.victordrax.lite.LiteCatalog
+import com.victorious.victordrax.lite.LiteMode
 import com.victorious.victordrax.tools.spec.ToolSpecs
 import com.victorious.victordrax.ui.*
 import kotlinx.coroutines.launch
@@ -34,19 +37,39 @@ fun rememberCatalog(): Catalog? {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ToolLibraryScreen(settings: Settings, repo: SettingsRepo, open: (String) -> Unit) {
+fun ToolLibraryScreen(settings: Settings, repo: SettingsRepo, open: (String) -> Unit, openRoute: (String) -> Unit = {}) {
     val catalog = rememberCatalog() ?: run { Text("Tool catalog failed to load."); return }
+    val ctx = LocalContext.current
     var q by rememberSaveable { mutableStateOf("") }
     var cat by rememberSaveable { mutableStateOf<String?>(null) }
     var favOnly by rememberSaveable { mutableStateOf(false) }
+    val caps = remember(settings.operatingMode, settings.envInstalled, settings.installPath) {
+        LiteCapabilities.read(ctx, settings)
+    }
+    val lite = LiteMode.isLite(settings.operatingMode, caps)
+    var liteOnly by rememberSaveable(lite) { mutableStateOf(lite) }
     val scope = rememberCoroutineScope()
-    val list = remember(q, cat, favOnly, settings.favorites) { ToolCatalog.filter(catalog.tools, q, cat, settings.favorites, favOnly) }
+    val list = remember(q, cat, favOnly, liteOnly, settings.favorites) {
+        ToolCatalog.filter(catalog.tools, q, cat, settings.favorites, favOnly, liteOnly)
+    }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(12.dp)); GradientTitle("Tool library")
+        LiteMode.bannerText(settings.operatingMode, caps)?.let { LiteModeBanner(it) }
+        Text(
+            "Lite-ready workflows: Nmap XML import, Findings, Offline CVE lookup, Explain-only AI helper, Audit log, Markdown/PDF reports.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LiteCatalog.workflows.forEach { w ->
+                AssistChip(onClick = { openRoute(w.route) }, label = { Text(w.title) })
+            }
+        }
         OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search tools") },
             leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(favOnly, { favOnly = !favOnly }, { Text("★ Favorites") })
+            FilterChip(liteOnly, { liteOnly = !liteOnly }, { Text("Lite-ready only") })
             FilterChip(cat == null, { cat = null }, { Text("All") })
             catalog.categories.forEach { c -> FilterChip(cat == c.id, { cat = if (cat == c.id) null else c.id }, { Text(c.name) }) }
         }
@@ -55,14 +78,22 @@ fun ToolLibraryScreen(settings: Settings, repo: SettingsRepo, open: (String) -> 
                 val fav = t.id in settings.favorites
                 ListItem(
                     headlineContent = { Text(t.name) },
-                    supportingContent = { Text(t.description) },
+                    supportingContent = {
+                        Column {
+                            Text(t.description)
+                            RequirementBadge(t.liteReady)
+                        }
+                    },
                     overlineContent = { Text(catalog.categories.first { it.id == t.category }.name) },
                     trailingContent = { IconButton({ scope.launch { repo.toggleFavorite(t.id) } }) {
                         Icon(if (fav) Icons.Default.Star else Icons.Default.StarBorder, "Favorite", tint = MaterialTheme.colorScheme.secondary) } },
                     modifier = Modifier.animateItemPlacement().fillMaxWidth(),
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )
-                TextButton({ open(t.id) }, Modifier.offset(y = (-8).dp)) { Text("Docs & launch →") }
+                TextButton({
+                    val route = t.liteRoute.ifBlank { LiteCatalog.routeForTool(t.id).orEmpty() }
+                    if (t.liteReady && route.isNotBlank()) openRoute(route) else open(t.id)
+                }, Modifier.offset(y = (-8).dp)) { Text(if (t.liteReady) "Open Lite tool →" else "Docs & launch →") }
             }
             if (list.isEmpty()) item { Text("No tools match.", Modifier.padding(16.dp)) }
         }
@@ -95,7 +126,9 @@ fun ToolDetailScreen(id: String, settings: Settings, repo: SettingsRepo, openScr
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle(tool.name)
         AuthorizedBanner()
+        RequirementBadge(tool.liteReady)
         val dedicated: Pair<String, String>? = when {
+            tool.liteReady && tool.liteRoute.isNotBlank() -> tool.liteRoute to "Open ${tool.name}"
             tool.id == "metasploit" -> "metasploit" to "Open console & resource builder"
             ToolSpecs.byId(tool.id) != null -> "toolform/${tool.id}" to "Open ${tool.name} form"
             tool.launchOnly -> "launch/${tool.id}" to "Open launcher (desktop)"
@@ -110,7 +143,13 @@ fun ToolDetailScreen(id: String, settings: Settings, repo: SettingsRepo, openScr
         Section("Usage") { Text(tool.usage, fontFamily = FontFamily.Monospace) }
         Section("Upstream") { LinkButton(tool.upstream, tool.upstream) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ openInVictorSuite() }) { Icon(Icons.Default.Terminal, null); Spacer(Modifier.width(6.dp)); Text("Open in VictorSuite") }
+            if (tool.liteReady) {
+                Button({ openScreen(tool.liteRoute.ifBlank { "tools" }) }) {
+                    Icon(Icons.Default.PhoneAndroid, null); Spacer(Modifier.width(6.dp)); Text("Open Lite tool")
+                }
+            } else {
+                Button({ openInVictorSuite() }) { Icon(Icons.Default.Terminal, null); Spacer(Modifier.width(6.dp)); Text("Open in VictorSuite") }
+            }
             OutlinedButton({ scope.launch { repo.toggleFavorite(tool.id) } }) {
                 Text(if (tool.id in settings.favorites) "★ Unfavorite" else "☆ Favorite") }
         }
