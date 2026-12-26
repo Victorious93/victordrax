@@ -81,7 +81,10 @@ fun ToolDetailScreen(id: String, settings: Settings, repo: SettingsRepo, openScr
             val e = settings.activeEngagementId.takeIf { it > 0 }?.let { AppDb.get(ctx).engagements().get(it) }
             val denial = ToolLaunchGate.denial(e)
             blocked = denial
-            if (denial != null || e == null) return@launch
+            if (denial != null || e == null) {
+                e?.let { com.victorious.victordrax.audit.AuditLog.runDecision(AppDb.get(ctx), it.id, "tool:${tool.name}", "", allowed = false, detail = denial ?: "no engagement") }
+                return@launch
+            }
             val capture = RunOutputStore.fileFor(settings.runOutputDir, System.currentTimeMillis())
             val res = VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, tool.command, tool.name, captureFile = capture))
             term.handle(res)

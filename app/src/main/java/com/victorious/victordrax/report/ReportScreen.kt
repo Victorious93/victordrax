@@ -55,11 +55,26 @@ fun ReportBuilderScreen(engagementId: Long) {
 
     val exportMd = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        scope.launch { val t = FindingReport.markdown(cur, findings); withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(t.toByteArray()) } }; msg = "Markdown report exported" }
+        scope.launch {
+            val runs = db.toolRuns().forEngagementOnce(engagementId)
+            val audit = db.audit().forEngagementOnce(engagementId)
+            val t = FindingReport.markdown(cur, findings, runs = runs, audit = audit)
+            withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { it.write(t.toByteArray()) } }
+            msg = "Markdown report exported"
+        }
     }
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        scope.launch { withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri)?.use { FindingReport.writePdf(cur, findings, it, logo = androidx.core.content.ContextCompat.getDrawable(ctx, com.victorious.victordrax.R.drawable.victordrax_logo)) } }; msg = "PDF report exported" }
+        scope.launch {
+            val runs = db.toolRuns().forEngagementOnce(engagementId)
+            val audit = db.audit().forEngagementOnce(engagementId)
+            withContext(Dispatchers.IO) {
+                ctx.contentResolver.openOutputStream(uri)?.use {
+                    FindingReport.writePdf(cur, findings, it, logo = androidx.core.content.ContextCompat.getDrawable(ctx, com.victorious.victordrax.R.drawable.victordrax_logo), runs = runs, audit = audit)
+                }
+            }
+            msg = "PDF report exported"
+        }
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, floatingActionButton = {

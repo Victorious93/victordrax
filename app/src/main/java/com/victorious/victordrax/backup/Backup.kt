@@ -1,5 +1,6 @@
 package com.victorious.victordrax.backup
 
+import com.victorious.victordrax.db.AuditEntry
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.db.Note
@@ -29,6 +30,7 @@ data class BackupBundle(
     val findings: List<Finding>,
     val playbooks: List<Playbook>,
     val steps: List<PlaybookStep>,
+    val audit: List<AuditEntry> = emptyList(),
 )
 
 /**

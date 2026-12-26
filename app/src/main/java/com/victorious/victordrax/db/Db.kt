@@ -113,6 +113,27 @@ data class ToolRun(
     val outputPath: String = "",
 )
 
+/**
+ * Append-only engagement audit row. [seq] is 1-based and monotonic per engagement.
+ * [prevHash] is [com.victorious.victordrax.audit.AuditHash.GENESIS] for seq 1.
+ */
+@Entity(
+    tableName = "audit_log",
+    foreignKeys = [ForeignKey(entity = Engagement::class, parentColumns = ["id"], childColumns = ["engagementId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("engagementId"), Index(value = ["engagementId", "seq"], unique = true)],
+)
+@kotlinx.serialization.Serializable
+data class AuditEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val engagementId: Long,
+    val seq: Int,
+    val timestamp: Long,
+    val eventType: String,
+    val summary: String,
+    val prevHash: String,
+    val entryHash: String,
+)
+
 @Entity(tableName = "playbooks")
 @kotlinx.serialization.Serializable
 data class Playbook(
@@ -226,9 +247,20 @@ interface ScanDao {
     @Delete suspend fun delete(s: ScanImport)
 }
 
+/** Append-only: insert and read. There is no update or delete of a single audit row. */
+@Dao
+interface AuditDao {
+    @Query("SELECT * FROM audit_log WHERE engagementId = :id ORDER BY seq ASC") fun forEngagement(id: Long): Flow<List<AuditEntry>>
+    @Query("SELECT * FROM audit_log WHERE engagementId = :id ORDER BY seq ASC") suspend fun forEngagementOnce(id: Long): List<AuditEntry>
+    @Query("SELECT * FROM audit_log WHERE engagementId = :id ORDER BY seq DESC LIMIT 1") suspend fun last(id: Long): AuditEntry?
+    @Query("SELECT * FROM audit_log ORDER BY engagementId ASC, seq ASC") suspend fun allOnce(): List<AuditEntry>
+    @Insert suspend fun insert(e: AuditEntry): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsert(e: AuditEntry): Long
+}
+
 @Database(
-    entities = [Engagement::class, Note::class, Finding::class, Playbook::class, PlaybookStep::class, ScanImport::class, ToolRun::class],
-    version = 5, exportSchema = true,
+    entities = [Engagement::class, Note::class, Finding::class, Playbook::class, PlaybookStep::class, ScanImport::class, ToolRun::class, AuditEntry::class],
+    version = 6, exportSchema = true,
 )
 abstract class AppDb : RoomDatabase() {
     abstract fun engagements(): EngagementDao
@@ -236,6 +268,7 @@ abstract class AppDb : RoomDatabase() {
     abstract fun playbooks(): PlaybookDao
     abstract fun scans(): ScanDao
     abstract fun toolRuns(): ToolRunDao
+    abstract fun audit(): AuditDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -281,10 +314,19 @@ abstract class AppDb : RoomDatabase() {
             }
         }
 
+        /** v6: append-only engagement audit log with a per-engagement hash chain. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, engagementId INTEGER NOT NULL, seq INTEGER NOT NULL, timestamp INTEGER NOT NULL, eventType TEXT NOT NULL, summary TEXT NOT NULL, prevHash TEXT NOT NULL, entryHash TEXT NOT NULL, FOREIGN KEY(engagementId) REFERENCES engagements(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_audit_log_engagementId ON audit_log(engagementId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_audit_log_engagementId_seq ON audit_log(engagementId, seq)")
+            }
+        }
+
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "victorious.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { inst = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { inst = it }
         }
     }
 }

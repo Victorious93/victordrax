@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
@@ -74,13 +75,19 @@ fun MitmScreen(settings: Settings) {
 
     fun launchCmd(cmd: String, title: String) {
         when (val g = MitmCommands.guard(eng)) {
-            is RunGuard.Blocked -> status = g.reason
-            RunGuard.Ok -> term.handle(
-                VictorSuiteLauncher.launch(
-                    ctx,
-                    requestFor(ctx, settings, null, title, listOf("bash", "-lc", cmd)),
-                ),
-            )
+            is RunGuard.Blocked -> {
+                status = g.reason
+                eng?.let { scope.launch { AuditLog.runDecision(db, it.id, "mitm:$title", host, allowed = false, detail = g.reason) } }
+            }
+            RunGuard.Ok -> {
+                term.handle(
+                    VictorSuiteLauncher.launch(
+                        ctx,
+                        requestFor(ctx, settings, null, title, listOf("bash", "-lc", cmd)),
+                    ),
+                )
+                eng?.let { scope.launch { AuditLog.runDecision(db, it.id, "mitm:$title", host, allowed = true) } }
+            }
         }
     }
 

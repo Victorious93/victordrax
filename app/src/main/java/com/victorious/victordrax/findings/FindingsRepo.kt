@@ -1,5 +1,6 @@
 package com.victorious.victordrax.findings
 
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Finding
@@ -28,8 +29,16 @@ class FindingsRepo(private val db: AppDb, private val clock: () -> Long = System
         if (!e.isAuthorized) return SaveResult.Rejected("Engagement \"${e.name}\" has no complete authorization record (who, date, document).")
         val clean = f.copy(title = f.title.trim(), tags = FindingLogic.normalizeTags(f.tags), target = f.target.trim(),
             severity = f.sev.label, status = f.state.name)
-        return if (clean.id == 0L) SaveResult.Saved(db.findings().insert(clean))
-        else { db.findings().update(clean.copy(updatedAt = clock())); SaveResult.Saved(clean.id) }
+        return if (clean.id == 0L) {
+            val id = db.findings().insert(clean)
+            AuditLog.findingAdded(db, clean.copy(id = id))
+            SaveResult.Saved(id)
+        } else {
+            val updated = clean.copy(updatedAt = clock())
+            db.findings().update(updated)
+            AuditLog.findingUpdated(db, updated)
+            SaveResult.Saved(clean.id)
+        }
     }
 
     suspend fun delete(f: Finding) = db.findings().delete(f)
@@ -41,8 +50,14 @@ class FindingsRepo(private val db: AppDb, private val clock: () -> Long = System
      */
     suspend fun recordRun(engagementId: Long, label: String, command: String, source: String = "tool", target: String = "", outputPath: String = ""): Long? {
         val e = db.engagements().get(engagementId) ?: return null
-        if (Authorization.denial(e, "unauthorized", clock()) != null) return null
-        return db.toolRuns().insert(ToolRun(engagementId = engagementId, label = label, command = command, source = source, target = target, startedAt = clock(), outputPath = outputPath))
+        val denial = Authorization.denial(e, "unauthorized", clock())
+        if (denial != null) {
+            AuditLog.runDecision(db, engagementId, "$source:$label", target, allowed = false, detail = denial)
+            return null
+        }
+        val id = db.toolRuns().insert(ToolRun(engagementId = engagementId, label = label, command = command, source = source, target = target, startedAt = clock(), outputPath = outputPath))
+        AuditLog.runDecision(db, engagementId, "$source:$label", target, allowed = true)
+        return id
     }
 
     /** Set (or clear) the capture-file path on an existing run. */

@@ -35,7 +35,10 @@ import java.io.OutputStream
 private suspend fun loadReport(ctx: Context, id: Long): EngagementReportData? {
     val db = AppDb.get(ctx)
     val e = db.engagements().get(id) ?: return null
-    return EngagementReportData(e, db.findings().forEngagementOnce(id), db.toolRuns().forEngagementOnce(id), db.engagements().notesOnce(id))
+    return EngagementReportData(
+        e, db.findings().forEngagementOnce(id), db.toolRuns().forEngagementOnce(id), db.engagements().notesOnce(id),
+        audit = db.audit().forEngagementOnce(id),
+    )
 }
 
 private fun writeTo(ctx: Context, d: EngagementReportData, pdf: Boolean, out: OutputStream) {

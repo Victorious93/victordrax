@@ -124,6 +124,18 @@ class FindingsDaoTest {
         }
     }
 
+    @Test fun migrate5to6CreatesAuditLog() {
+        helper.createDatabase("mig6.db", 5).apply {
+            execSQL("INSERT INTO engagements (id,name,client,scope,authorizedBy,authorizedDate,authDocUri,createdAt,execSummary,authorizationEndsAt) VALUES (1,'Old','C','10.0.0.1','Ann',5,'content://d',0,'',NULL)")
+            close()
+        }
+        val m = helper.runMigrationsAndValidate("mig6.db", 6, true, AppDb.MIGRATION_5_6)
+        m.query("SELECT COUNT(*) FROM audit_log").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+        m.query("SELECT name FROM engagements WHERE id=1").use { c ->
+            assertTrue(c.moveToFirst()); assertEquals("Old", c.getString(0))
+        }
+    }
+
     @Test fun recordRunRefusesExpiredEngagement() = runTest {
         val eid = authorized()
         val e = db.engagements().get(eid)!!

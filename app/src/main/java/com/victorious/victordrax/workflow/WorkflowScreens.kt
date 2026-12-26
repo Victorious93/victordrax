@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
@@ -98,6 +99,8 @@ fun PlaybookScreen(id: Long, settings: Settings, back: () -> Unit) {
         launch.handle(res)
         if (res is LaunchResult.Sent || res is LaunchResult.FellBack) eng?.let { e ->
             scope.launch { runs.recordRun(e.id, label, command, "workflow:${p.name}", values["target"].orEmpty(), outputPath = capture ?: "") }
+        } else if (eng != null && guard is RunGuard.Blocked) {
+            scope.launch { AuditLog.runDecision(db, eng.id, "workflow:${p.name}", values["target"].orEmpty(), allowed = false, detail = guard.reason) }
         }
     }
 
@@ -157,14 +160,14 @@ fun PlaybookScreen(id: Long, settings: Settings, back: () -> Unit) {
                     Text(r.command, Modifier.weight(1f).padding(top = 12.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                     TextButton({
                         hostWarn.gate(values["target"].orEmpty(), eng?.scopeList().orEmpty()) {
-                            launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label)))
+                            run(r.label, r.command)
                         }
                     }) { Text("Run") }
                 }
             }
             Button({
                 hostWarn.gate(values["target"].orEmpty(), eng?.scopeList().orEmpty()) {
-                    resolved.forEach { r -> launch.handle(VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, r.command, r.label))) }
+                    resolved.forEach { r -> run(r.label, r.command) }
                 }
             }, enabled = guard == RunGuard.Ok && resolved.isNotEmpty()) {
                 Icon(Icons.Default.PlayArrow, null); Text("Run all in VictorSuite") }

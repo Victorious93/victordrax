@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.Scope
 import com.victorious.victordrax.data.ScopeAddressWarning
 import com.victorious.victordrax.data.Settings
@@ -34,12 +35,18 @@ import java.util.TimeZone
 
 @Composable
 fun EngagementListScreen(settings: Settings, open: (Long) -> Unit) {
-    val dao = AppDb.get(LocalContext.current).engagements()
+    val daoCtx = LocalContext.current
+    val dao = AppDb.get(daoCtx).engagements()
     val list by dao.all().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val now = System.currentTimeMillis()
     Scaffold(containerColor = MaterialTheme.colorScheme.background, floatingActionButton = {
-        ExtendedFloatingActionButton(onClick = { scope.launch { open(dao.insert(Engagement(name = "New engagement", client = "", scope = ""))) } },
+        ExtendedFloatingActionButton(onClick = { scope.launch {
+            val created = Engagement(name = "New engagement", client = "", scope = "")
+            val id = dao.insert(created)
+            AuditLog.engagementCreated(AppDb.get(daoCtx), created.copy(id = id))
+            open(id)
+        } },
             icon = { Icon(Icons.Default.Add, null) }, text = { Text("New") })
     }) { pad ->
         LazyColumn(Modifier.padding(pad).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,6 +115,7 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
         val latest = dao.get(id) ?: return@launch
         val scopeValue = validatedScope() ?: return@launch
         dao.update(latest.copy(name = name, client = client, scope = scopeValue))
+        AuditLog.scopeDiff(AppDb.get(ctx), id, latest.scopeList(), scopeValue.lines().map { it.trim() }.filter { it.isNotEmpty() })
         msg = "Saved"
     }
     val pickDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -127,10 +135,13 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
         val err = Authorization.validateGrant(who, whenMillis, latest.authDocUri, exclusive, clock)
         if (err != null) { msg = err; return@launch }
         val scopeValue = validatedScope() ?: return@launch
+        val reauth = latest.isAuthorized
         dao.update(latest.copy(
             name = name, client = client, scope = scopeValue,
             authorizedBy = who.trim(), authorizedDate = whenMillis, authorizationEndsAt = exclusive,
         ))
+        AuditLog.scopeDiff(AppDb.get(ctx), id, latest.scopeList(), scopeValue.lines().map { it.trim() }.filter { it.isNotEmpty() })
+        AuditLog.authorization(AppDb.get(ctx), id, reauth, who.trim(), whenMillis, latest.authDocUri, exclusive)
         msg = "Authorization recorded for ${who.trim()}."
     }
     suspend fun md() = Report.markdown(dao.get(id)!!, dao.notesOnce(id))
@@ -200,6 +211,7 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
                 Button({ go("engagement/$id/export") }) { Text("Report: preview / export / share") }
             }
             Button({ go("engagement/$id/findings") }, Modifier.fillMaxWidth()) { Text("Findings manager") }
+            OutlinedButton({ go("engagement/$id/audit") }, Modifier.fillMaxWidth()) { Text("Audit log") }
             OutlinedButton({ go("engagement/$id/report") }, Modifier.fillMaxWidth()) { Text("Pro report & CVSS") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ go("engagement/$id/scans") }, Modifier.weight(1f)) { Text("Scan results") }
