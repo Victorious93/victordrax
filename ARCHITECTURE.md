@@ -6,7 +6,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | Package | What |
 |---|---|
 | `data/` | `Scope` (IPv4/IPv6, CIDR, hostname), `ImportScope` (out-of-scope hosts in imported scans), `Validation` (argv allow-lists and escaping), `Root`, `Checksum`, `SettingsRepo` |
-| `db/` | Room database: engagements, findings, tool runs, playbooks, schedules |
+| `db/` | Room database: engagements, findings, tool runs, playbooks, audit log |
 | `engage/` | Engagement screens and authorization record (who, date, signed document URI) |
 | `privilege/` | `Privilege`, `PrivilegeMode`: Auto prefers root, then Shizuku, then unprivileged |
 | `shizuku/` | `ShizukuGate`, `ShizukuShell`, `ShellUserService` (elevated shell through Shizuku) |
@@ -16,6 +16,7 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | `workflow/` | Playbooks with `{variables}` |
 | `schedule/` | `ScheduleWorker` (WorkManager): re-checks authorization and scope when it fires, then sends steps to VictorSuite |
 | `capture/` | Run output capture: VictorSuite tees output to a per-run log that VictorDrax imports |
+| `audit/` | Append-only engagement audit log, SHA-256 hash chain, verifier, Audit Log screen |
 | `findings/`, `report/` | Findings, evidence, CVSS 3.1 calculator, PDF and Markdown reports |
 | `beef/`, `mitm/` | BeEF-XSS control panel and `mitmdump` console (through VictorSuite) |
 | `afos/` | afos-ng package catalog and install/update inside the chroot |

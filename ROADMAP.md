@@ -25,6 +25,8 @@ Checklist: [docs/device-test.md](docs/device-test.md). More → Self-check is th
       scheduled run that resolves to a new outside address is held and the operator is told, rather than started.
 - [x] Flag hosts in an imported scan (including Nmap) that are outside the engagement scope, show them in the
       import UI, and require confirmation before saving one as a finding.
+- [x] Keep a tamper-evident, append-only audit log per engagement (hash chain, verifier, Audit Log screen)
+      and include that trail in the Markdown and PDF engagement report.
 
 ## D3 — Planned features
 

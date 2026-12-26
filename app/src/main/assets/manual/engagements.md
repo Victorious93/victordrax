@@ -39,5 +39,10 @@ Hostname scope entries are matched by name and may resolve to addresses outside 
 ## In-scope checks
 Before any tool, scan, workflow or scheduled run executes, VictorDrax checks the target against the engagement's scope. IPv4 and IPv6 targets match an exact address or a containing CIDR of the same family; hostnames match exactly or as a subdomain; wildcard entries match strict subdomains. Anything out of scope is refused.
 
+## Audit log
+Each engagement has an append-only audit log. Open it from the engagement screen. VictorDrax records engagement creation, authorization and re-authorization (who, date, document, end date), scope lines added, edited or removed, tool, workflow, payload, BeEF and scheduled runs that were launched or refused by the gate, and findings added or updated.
+
+Each row stores a sequence number, timestamp, event type, summary, the previous row's SHA-256 hash, and its own hash. The Audit Log screen shows **Verified** or **Tampered** and names the first broken sequence. You can copy or export the log. Passwords and other secrets are not written to summaries.
+
 ## Imported results
 Scan import (nmap XML, grepable, JSON or CSV) and the network-discovery import flag any host whose address is outside the engagement scope. A name that is in scope does not hide an address that is not. Those hosts stay visible and are marked **outside scope**. They are not saved as findings unless you confirm that one host.

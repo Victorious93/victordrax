@@ -7,6 +7,9 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.pdf.PdfDocument
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.audit.AuditLogVerifier
+import com.victorious.victordrax.audit.AuditVerifyResult
+import com.victorious.victordrax.db.AuditEntry
 import com.victorious.victordrax.db.Authorization
 import com.victorious.victordrax.db.Engagement
 import com.victorious.victordrax.db.Finding
@@ -27,15 +30,16 @@ data class EngagementReportData(
     val runs: List<ToolRun>,
     val notes: List<Note> = emptyList(),
     val generatedAt: Long = System.currentTimeMillis(),
+    val audit: List<AuditEntry> = emptyList(),
 )
 
 /**
- * Full engagement report: legal notice + scope at the top of every report, authorization,
- * tools/workflows run with timestamps, findings grouped by severity, notes.
+ * Full engagement report: legal notice, executive summary, authorization and scope,
+ * tools/workflows run, findings grouped by severity, audit trail and integrity, notes.
  */
 object EngagementReport {
-    private const val CYAN = 0xFF00F0FF.toInt()
-    private const val MAGENTA = 0xFFFF00E5.toInt()
+    private const val CYAN = 0xFF00E5FF.toInt()
+    private const val MAGENTA = 0xFFFF2BD6.toInt()
 
     fun fmt(ms: Long, tz: TimeZone): String =
         if (ms <= 0) "not set" else SimpleDateFormat("yyyy-MM-dd HH:mm z", Locale.US).apply { timeZone = tz }.format(Date(ms))
@@ -46,25 +50,45 @@ object EngagementReport {
     fun fileName(e: Engagement, ext: String): String =
         "VictorDrax-" + e.name.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifBlank { "engagement" } + "-report.$ext"
 
+    fun windowLabel(e: Engagement, tz: TimeZone): String {
+        val start = if (e.authorizedDate > 0) fmt(e.authorizedDate, tz) else "not set"
+        val end = Authorization.endDateLabel(e.authorizationEndsAt, tz)
+        return "$start → $end"
+    }
+
     fun markdown(d: EngagementReportData, tz: TimeZone = TimeZone.getDefault()): String = buildString {
         val e = d.engagement
+        val groups = FindingLogic.groupBySeverity(d.findings)
+        val counts = Severity.entries.associateWith { s -> groups[s]?.size ?: 0 }
+        val verify = AuditLogVerifier.verify(e.id, d.audit)
         appendLine("# Engagement report: ${e.name}")
         appendLine()
         appendLine("> **Legal / authorization notice.** ${LEGAL_NOTICE.replace("\n", " ").trim()}")
         appendLine()
-        appendLine("## Scope")
-        val scope = e.scopeList()
-        if (scope.isEmpty()) appendLine("- (no scope recorded)") else scope.forEach { appendLine("- `$it`") }
-        appendLine()
         appendLine("- **Client:** ${e.client.ifBlank { "—" }}")
         appendLine("- **Generated:** ${fmt(d.generatedAt, tz)}")
         appendLine()
-        appendLine("## Authorization")
+        appendLine("## Executive Summary")
+        if (e.execSummary.isNotBlank()) appendLine(e.execSummary.trim())
+        else appendLine(FindingReport.executiveSummary(e, d.findings))
+        appendLine()
+        appendLine("| Severity | Count |")
+        appendLine("|---|---|")
+        Severity.entries.forEach { s -> appendLine("| ${s.label} | ${counts[s]} |") }
+        appendLine()
+        appendLine("- **Engagement window:** ${windowLabel(e, tz)}")
+        appendLine("- **Authorizer:** ${if (e.isAuthorized) e.authorizedBy else "not recorded"}")
+        appendLine("- **Scope entries:** ${e.scopeList().size}")
+        appendLine("- **Findings total:** ${d.findings.size}")
+        appendLine("- **Tool/workflow runs:** ${d.runs.size}")
+        appendLine()
+        appendLine("## Authorization & Scope")
         if (e.isAuthorized) {
             appendLine("- **Authorized by:** ${e.authorizedBy}")
             appendLine("- **Date:** ${fmt(e.authorizedDate, tz)}")
             appendLine("- **End date:** ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}")
             appendLine("- **Document:** ${e.authDocUri}")
+            appendLine("- **Window:** ${windowLabel(e, tz)}")
             when (Authorization.status(e, d.generatedAt)) {
                 Authorization.Status.EXPIRED -> appendLine("- **Status:** Expired")
                 Authorization.Status.NEEDS_END_DATE -> appendLine("- **Status:** End date required")
@@ -73,15 +97,14 @@ object EngagementReport {
             }
         } else {
             appendLine("> ⚠ NO AUTHORIZATION RECORDED. Testing must not proceed without written permission.")
+            appendLine("- **End date:** ${Authorization.endDateLabel(e.authorizationEndsAt, tz)}")
+            if (Authorization.status(e, d.generatedAt) == Authorization.Status.NEEDS_END_DATE)
+                appendLine("- **Status:** End date required")
         }
         appendLine()
-        appendLine("## Summary")
-        val groups = FindingLogic.groupBySeverity(d.findings)
-        appendLine("| Severity | Count |")
-        appendLine("|---|---|")
-        Severity.entries.forEach { s -> appendLine("| ${s.label} | ${groups[s]?.size ?: 0} |") }
-        appendLine()
-        appendLine("Tool/workflow runs: ${d.runs.size}")
+        appendLine("### Scope")
+        val scope = e.scopeList()
+        if (scope.isEmpty()) appendLine("- (no scope recorded)") else scope.forEach { appendLine("- `$it`") }
         appendLine()
         appendLine("## Tools & workflows run")
         if (d.runs.isEmpty()) appendLine("(none recorded)") else {
@@ -107,11 +130,39 @@ object EngagementReport {
                 if (f.tagList().isNotEmpty()) appendLine("- **Tags:** ${f.tagList().joinToString(", ")}")
                 if (f.cvssVector.isNotBlank()) appendLine("- **CVSS 3.1:** `${f.cvssVector}`" + (Cvss.baseScore(f.cvssVector)?.let { " (base $it)" } ?: ""))
                 appendLine("- **Created:** ${fmt(f.createdAt, tz)}" + if (f.updatedAt > 0) " · **Updated:** ${fmt(f.updatedAt, tz)}" else "")
-                if (f.description.isNotBlank()) { appendLine(); appendLine(f.description.trim()) }
+                if (f.description.isNotBlank()) {
+                    appendLine()
+                    appendLine("**Description**")
+                    appendLine(f.description.trim())
+                }
                 if (f.evidence.isNotBlank()) { appendLine(); appendLine("**Evidence**"); appendLine("```"); appendLine(f.evidence.trimEnd()); appendLine("```") }
+                val linked = f.sourceRunId?.let { id -> d.runs.firstOrNull { it.id == id } }
+                if (linked != null) {
+                    appendLine()
+                    appendLine("**Linked run:** ${linked.label} (${fmt(linked.startedAt, tz)})")
+                    if (linked.output.isNotBlank()) {
+                        appendLine("```")
+                        appendLine(linked.output.trimEnd())
+                        appendLine("```")
+                    }
+                }
                 if (f.evidenceList().isNotEmpty()) { appendLine(); appendLine("**Attachments**"); f.evidenceList().forEach { appendLine("- $it") } }
-                if (f.remediation.isNotBlank()) { appendLine(); appendLine("**Remediation:** ${f.remediation.trim()}") }
+                if (f.remediation.isNotBlank()) { appendLine(); appendLine("**Impact / Remediation:** ${f.remediation.trim()}") }
             }
+        }
+        appendLine()
+        appendLine("## Audit Trail & Integrity")
+        appendLine("- **Audit entries:** ${d.audit.size}")
+        appendLine("- **Chain verification:** ${verify.label}")
+        when (verify) {
+            is AuditVerifyResult.Verified -> appendLine("- **Head SHA-256:** `${verify.headHash}`")
+            is AuditVerifyResult.Tampered -> appendLine("- **First problem:** sequence ${verify.seq} — ${verify.reason}")
+        }
+        appendLine()
+        appendLine("### Logged events")
+        if (d.audit.isEmpty()) appendLine("(none recorded)")
+        else d.audit.sortedBy { it.seq }.forEach { row ->
+            appendLine("- `#${row.seq}` ${fmt(row.timestamp, tz)} **${row.eventType}** — ${row.summary}")
         }
         if (d.notes.isNotEmpty()) {
             appendLine()

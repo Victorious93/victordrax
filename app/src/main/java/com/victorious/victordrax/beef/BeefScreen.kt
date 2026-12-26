@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.Root
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
@@ -147,9 +148,11 @@ fun BeefScreen(settings: Settings) {
                     scope.launch {
                         val decision = BeefGuard.pollDecision(reloadEngagement())
                         if (decision.stopAndOffer) {
+                            engId.takeIf { it > 0 }?.let { AuditLog.runDecision(db, it, "beef:connect", host.trim(), allowed = false, detail = decision.reason.orEmpty()) }
                             onAuthLost(decision.reason)
                             return@launch
                         }
+                        engId.takeIf { it > 0 }?.let { AuditLog.runDecision(db, it, "beef:connect", host.trim(), allowed = true) }
                         val c = BeefClient(url)
                         connecting = true; status = "Connecting…"
                         runCatching { c.login(username, password) }
@@ -174,10 +177,12 @@ fun BeefScreen(settings: Settings) {
                     scope.launch {
                         val decision = BeefGuard.pollDecision(reloadEngagement())
                         if (decision.stopAndOffer) {
+                            engId.takeIf { it > 0 }?.let { AuditLog.runDecision(db, it, "beef:start", "", allowed = false, detail = decision.reason.orEmpty()) }
                             onAuthLost(decision.reason)
                             return@launch
                         }
                         launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.start(dir), "Start BeEF")))
+                        engId.takeIf { it > 0 }?.let { AuditLog.runDecision(db, it, "beef:start", "", allowed = true) }
                     }
                 }, enabled = serverGuard == RunGuard.Ok) { Icon(Icons.Default.PlayArrow, null); Text("Start") }
                 OutlinedButton({ launch.handle(VictorSuiteLauncher.launch(ctx, beefRequest(settings, BeefCommands.stop(), "Stop BeEF"))) }) { Icon(Icons.Default.Stop, null); Text("Stop") }
@@ -254,7 +259,7 @@ fun BeefScreen(settings: Settings) {
             }
 
             // ---- Module picker + launch -----------------------------------------------------
-            ModuleLauncher(client!!, eng, selectedHook, modules, scope, ::reloadEngagement) { onAuthLost(it) }
+            ModuleLauncher(client!!, eng, selectedHook, modules, scope, db, ::reloadEngagement) { onAuthLost(it) }
         }
     }
     InstallVictorSuiteDialog(launch)
@@ -295,6 +300,7 @@ private fun ModuleLauncher(
     hook: HookedBrowser?,
     modules: List<BeefModule>,
     scope: kotlinx.coroutines.CoroutineScope,
+    db: com.victorious.victordrax.db.AppDb,
     reloadEngagement: suspend () -> Engagement?,
     onAuthLost: (String) -> Unit,
 ) {
@@ -335,6 +341,7 @@ private fun ModuleLauncher(
                 when (val g = BeefGuard.guardModule(fresh, h)) {
                     is RunGuard.Blocked -> {
                         result = g.reason
+                        fresh?.let { AuditLog.runDecision(db, it.id, "beef:module:${m.name}", h.scopeHost.ifBlank { h.ip }, allowed = false, detail = g.reason) }
                         if (BeefGuard.guardServer(fresh) is RunGuard.Blocked) onAuthLost(g.reason)
                         busy = false
                     }
@@ -343,6 +350,7 @@ private fun ModuleLauncher(
                             val cmdId = client.launchModule(h.session, m.id, opts)
                             "Launched (command_id=$cmdId).\n" + runCatching { client.moduleResult(h.session, m.id, cmdId) }.getOrDefault("")
                         }.onSuccess { result = it }.onFailure { result = "Failed: ${it.message}" }
+                        fresh?.let { AuditLog.runDecision(db, it.id, "beef:module:${m.name}", h.scopeHost.ifBlank { h.ip }, allowed = true) }
                         busy = false
                     }
                 }

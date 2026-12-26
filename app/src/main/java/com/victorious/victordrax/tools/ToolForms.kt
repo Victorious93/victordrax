@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Authorization
@@ -25,6 +26,7 @@ import com.victorious.victordrax.terminal.*
 import com.victorious.victordrax.tools.parse.NmapParser
 import com.victorious.victordrax.tools.spec.*
 import com.victorious.victordrax.ui.*
+import kotlinx.coroutines.launch
 
 /** Loads the active engagement for scope enforcement and launch gating. */
 @Composable
@@ -65,6 +67,8 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
     val term = rememberTerminalLaunchState()
     val hostWarn = rememberHostScopeConfirm()
     var error by remember { mutableStateOf<String?>(null) }
+    val auditScope = rememberCoroutineScope()
+    val db = AppDb.get(ctx)
 
     val scopeList = engagement?.scopeList() ?: emptyList()
     val result = CommandBuilder.build(spec, values, scopeList)
@@ -98,12 +102,16 @@ fun ToolFormScreen(id: String, settings: Settings, repo: SettingsRepo) {
             val e = engagement
             val denial = denyRun(e, "The active engagement has no authorization on record.")
             when {
-                denial != null -> error = denial
+                denial != null -> {
+                    error = denial
+                    e?.let { auditScope.launch { AuditLog.runDecision(db, it.id, "tool:${spec.name}", spec.fields.firstOrNull { f -> f.isTarget }?.let { values[it.key] }.orEmpty(), allowed = false, detail = denial) } }
+                }
                 result is BuildResult.Err -> error = result.message
                 result is BuildResult.Ok -> {
                     val target = spec.fields.firstOrNull { it.isTarget }?.let { values[it.key] }.orEmpty()
                     hostWarn.gate(target, e!!.scopeList()) {
                         term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, result.argv, spec.name)))
+                        auditScope.launch { AuditLog.runDecision(db, e.id, "tool:${spec.name}", target, allowed = true) }
                     }
                 }
             }
@@ -188,6 +196,8 @@ fun MetasploitScreen(settings: Settings, repo: SettingsRepo) {
     val ctx = LocalContext.current
     val engagement by activeEngagement(settings)
     val hostWarn = rememberHostScopeConfirm()
+    val auditScope = rememberCoroutineScope()
+    val db = AppDb.get(ctx)
     var module by remember { mutableStateOf("auxiliary/scanner/ssh/ssh_version") }
     var rhosts by remember { mutableStateOf("") }
     var rport by remember { mutableStateOf("") }
@@ -233,10 +243,14 @@ fun MetasploitScreen(settings: Settings, repo: SettingsRepo) {
             val e = engagement
             val denial = denyRun(e, "The active engagement has no authorization on record.")
             when {
-                denial != null -> error = denial
+                denial != null -> {
+                    error = denial
+                    e?.let { auditScope.launch { AuditLog.runDecision(db, it.id, "tool:Metasploit", rhosts, allowed = false, detail = denial) } }
+                }
                 built is MsfResource.Result.Err -> error = built.message
                 built is MsfResource.Result.Ok -> hostWarn.gate(rhosts, e!!.scopeList()) {
                     term.handle(VictorSuiteLauncher.launch(ctx, requestArgv(ctx, settings, built.argv, "Metasploit")))
+                    auditScope.launch { AuditLog.runDecision(db, e.id, "tool:Metasploit", rhosts, allowed = true) }
                 }
             }
         }, enabled = built is MsfResource.Result.Ok) {
@@ -259,6 +273,8 @@ fun LaunchOnlyScreen(id: String, settings: Settings) {
     val engagement by activeEngagement(settings)
     val term = rememberTerminalLaunchState()
     var error by remember { mutableStateOf<String?>(null) }
+    val auditScope = rememberCoroutineScope()
+    val db = AppDb.get(ctx)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         GradientTitle(spec.name)
@@ -279,7 +295,10 @@ fun LaunchOnlyScreen(id: String, settings: Settings) {
                         e == null -> error = "Select an active engagement first."
                         else -> {
                             val denial = Authorization.denial(e, "The active engagement has no authorization on record.")
-                            if (denial != null) error = denial
+                            if (denial != null) {
+                                error = denial
+                                auditScope.launch { AuditLog.runDecision(db, e.id, "tool:${spec.name}", "", allowed = false, detail = denial) }
+                            }
                         }
                     }
                     if (error != null) return@Button
@@ -289,6 +308,7 @@ fun LaunchOnlyScreen(id: String, settings: Settings) {
                         else -> term.handle(VictorSuiteLauncher.launch(ctx,
                             requestArgv(ctx, settings, listOf(opt.command), spec.name)))
                     }
+                    e?.let { auditScope.launch { AuditLog.runDecision(db, it.id, "tool:${spec.name}", "", allowed = true) } }
                 }) { Icon(Icons.Default.DesktopWindows, null); Spacer(Modifier.width(6.dp)); Text(if (opt.desktop) "Open in desktop" else "Start capture helper") }
             }
         }

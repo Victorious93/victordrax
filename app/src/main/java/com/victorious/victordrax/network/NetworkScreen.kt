@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.victorious.victordrax.LEGAL_NOTICE
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
@@ -140,7 +141,10 @@ fun NetworkScreen(settings: Settings) {
                 onClick = {
                     status = null
                     when (val g = NetworkCommands.guard(eng, target)) {
-                        is RunGuard.Blocked -> status = g.reason
+                        is RunGuard.Blocked -> {
+                            status = g.reason
+                            eng?.let { scope.launch { AuditLog.runDecision(db, it.id, "tool:nmap-discovery", target, allowed = false, detail = g.reason) } }
+                        }
                         RunGuard.Ok -> hostWarn.gate(target, eng?.scopeList().orEmpty()) {
                             val argv = NetworkCommands.argv(target, profile)
                             term.handle(
@@ -149,6 +153,7 @@ fun NetworkScreen(settings: Settings) {
                                     requestFor(ctx, settings, null, "Nmap discovery", argv),
                                 ),
                             )
+                            eng?.let { scope.launch { AuditLog.runDecision(db, it.id, "tool:nmap-discovery", target, allowed = true) } }
                             status = "Scan launched in VictorSuite. When it finishes, paste or import the XML from ${NetworkCommands.DEFAULT_XML_PATH}."
                         }
                     }

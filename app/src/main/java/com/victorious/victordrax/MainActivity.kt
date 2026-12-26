@@ -178,6 +178,9 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
         composable("engagement/{id}/export", listOf(navArgument("id") { type = NavType.LongType })) {
             com.victorious.victordrax.report.ReportExportScreen(it.arguments?.getLong("id") ?: 0)
         }
+        composable("engagement/{id}/audit", listOf(navArgument("id") { type = NavType.LongType })) {
+            com.victorious.victordrax.audit.AuditLogScreen(it.arguments?.getLong("id") ?: 0)
+        }
         composable("engagement/{id}/scans", listOf(navArgument("id") { type = NavType.LongType })) {
             ScanListScreen(it.arguments?.getLong("id") ?: 0) { sid -> nav.navigate("scan/$sid") }
         }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
 import android.graphics.Canvas
 import androidx.test.core.app.ApplicationProvider
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.data.SettingsRepo
 import com.victorious.victordrax.db.*
@@ -68,6 +69,8 @@ class ScreenshotTest {
             db.findings().insert(Finding(engagementId = id, title = "Outdated OpenSSH on 10.0.0.5", severity = "HIGH",
                 cvssVector = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N", evidence = "Banner shows OpenSSH 7.2.", remediation = "Upgrade OpenSSH."))
             db.findings().insert(Finding(engagementId = id, title = "Directory listing enabled", severity = "LOW", remediation = "Disable autoindex."))
+            AuditLog.engagementCreated(db, db.engagements().get(id)!!)
+            AuditLog.authorization(db, id, false, "Jane Doe (CISO)", 1_761_800_000_000, "content://demo/sow.pdf", 2_200_000_000_000L)
             val xml = javaClass.getResource("/fixtures/nmap.xml")!!.readText()
             val t = ScanParser.parse("nmap.xml", xml)
             db.scans().insert(ScanImport(engagementId = id, name = "nmap.xml", format = t.format, rowsJson = ScanTable.toJson(t)))
@@ -97,6 +100,7 @@ class ScreenshotTest {
             "12_packages_afos" to "packages", "13_backup" to "backup", "14_more" to "more", "15_install" to "install",
             "16_desktop" to "desktop", "17_settings" to "settings", "18_about" to "about",
             "19_self_check" to "selfcheck",
+            "20_audit_log" to "engagement/$engId/audit",
         )
         for ((name, r) in routes) { route.value = r; shot(dir, name) }
     }

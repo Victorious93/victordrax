@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.*
 import com.victorious.victordrax.MainActivity
 import com.victorious.victordrax.R
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.data.HostAddressResolver
 import com.victorious.victordrax.data.Scope
 import com.victorious.victordrax.data.ScopeAddressWarning
@@ -91,6 +92,7 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val guard = Scheduler.validate(s, eng, now, forCreate = false)
         if (guard is RunGuard.Blocked) {
             store.upsert(s.copy(active = false, lastRunAt = now, lastResult = "Blocked: ${guard.reason}"))
+            if (s.engagementId > 0) AuditLog.runDecision(AppDb.get(ctx), s.engagementId, "schedule:${s.label}", s.target, allowed = false, detail = guard.reason)
             ScheduleNotifier.post(ctx, id, "Scheduled scan blocked", "${s.label}: ${guard.reason}")
             return Result.success()
         }
@@ -101,6 +103,7 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val hold = ScopeAddressWarning.holdReason(s.target, engagement.scopeList(), resolved, s.confirmedOutsideIps)
         if (hold != null) {
             store.upsert(s.copy(active = false, lastRunAt = now, lastResult = "Held: $hold"))
+            AuditLog.runDecision(AppDb.get(ctx), engagement.id, "schedule:${s.label}", s.target, allowed = false, detail = hold)
             ScheduleNotifier.post(ctx, id, "Scheduled scan needs confirmation",
                 "${s.label}: $hold The run was not started. Open the scheduler and confirm the address to run it.")
             return Result.success()
@@ -110,6 +113,7 @@ class ScheduleWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val settings = SettingsRepo(ctx).current()
         val steps = Playbooks.resolve(s.commands.mapIndexed { i, c -> "${s.label} ${i + 1}" to c }, mapOf("target" to s.target.trim()))
         val result = dispatch(ctx, steps.map { requestFor(ctx, settings, it.command, it.label) })
+        AuditLog.runDecision(AppDb.get(ctx), engagement.id, "schedule:${s.label}", s.target, allowed = true, detail = result)
 
         val updated = s.copy(lastRunAt = now, lastResult = result)
         val next = Scheduler.nextRunAt(updated, now + 1)

@@ -52,7 +52,9 @@ class DataLayerTest {
         assertEquals(1, FindingReport.severityCounts(f)[Severity.LOW])
         val md = FindingReport.markdown(e, f)
         assertTrue(md.indexOf("RCE") < md.indexOf("Weak TLS")) // sorted by severity
-        assertTrue(md.contains("(base 9.8)")); assertTrue(md.contains("Executive summary"))
+        assertTrue(md.contains("(base 9.8)")); assertTrue(md.contains("Executive Summary"))
+        assertTrue(md.contains("## Authorization & Scope"))
+        assertTrue(md.contains("## Audit Trail & Integrity"))
         assertTrue(FindingReport.executiveSummary(e.copy(execSummary = "Custom"), f) == "Custom")
         // PDF rendering (android.graphics.pdf) has no Robolectric implementation; verified on device only.
     }

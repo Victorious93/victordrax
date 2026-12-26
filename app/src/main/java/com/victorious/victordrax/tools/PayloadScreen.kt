@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.audit.AuditLog
 import com.victorious.victordrax.capture.RunOutputStore
 import com.victorious.victordrax.data.Settings
 import com.victorious.victordrax.db.AppDb
@@ -78,6 +79,7 @@ fun PayloadBuilderScreen(settings: Settings) {
             val builtNow = build(submitted, current.scopeList())
             if (builtNow is PayloadBuilder.Result.Err) {
                 error = builtNow.message
+                AuditLog.runDecision(db, current.id, "payload:$title", declaredTarget, allowed = false, detail = builtNow.message)
                 return@launch
             }
             val ok = builtNow as PayloadBuilder.Result.Ok
@@ -85,12 +87,13 @@ fun PayloadBuilderScreen(settings: Settings) {
             val denial = Authorization.denial(current, "The active engagement has no authorization on record (who, date, document).")
             if (denial != null) {
                 error = denial
+                AuditLog.runDecision(db, current.id, "payload:$title", declaredTarget, allowed = false, detail = denial)
                 return@launch
             }
             val res = VictorSuiteLauncher.launch(ctx, requestFor(ctx, settings, null, title, ok.argv, captureFile = capture))
             term.handle(res)
             if (res is LaunchResult.Sent || res is LaunchResult.FellBack)
-                FindingsRepo(db).recordRun(current.id, title, ok.preview, "tool", target = declaredTarget, outputPath = capture.orEmpty())
+                FindingsRepo(db).recordRun(current.id, title, ok.preview, "payload", target = declaredTarget, outputPath = capture.orEmpty())
         }
     }
 
