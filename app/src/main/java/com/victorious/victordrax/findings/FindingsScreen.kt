@@ -48,7 +48,7 @@ fun SeverityPill(s: Severity, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun FindingsScreen(engagementId: Long, openReport: () -> Unit = {}) {
+fun FindingsScreen(engagementId: Long, openReport: () -> Unit = {}, openHelper: (Long) -> Unit = {}) {
     val ctx = LocalContext.current
     val db = AppDb.get(ctx)
     val repo = remember(db) { FindingsRepo(db) }
@@ -114,6 +114,7 @@ fun FindingsScreen(engagementId: Long, openReport: () -> Unit = {}) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ showRuns = !showRuns }) { Text(if (showRuns) "Hide tool runs" else "From tool run (${runs.size})") }
                     OutlinedButton(openReport) { Text("Report / CVSS") }
+                    OutlinedButton({ openHelper(0L) }) { Text("AI triage helper") }
                 }
                 if (showRuns) Section("Tool & workflow runs") {
                     if (runs.isEmpty()) Text("No runs recorded yet. Launching a tool or playbook step with this engagement active records it here.", style = MaterialTheme.typography.bodySmall)
@@ -174,7 +175,8 @@ fun FindingsScreen(engagementId: Long, openReport: () -> Unit = {}) {
     }
     editing?.let { f ->
         FindingEditor(f, onDismiss = { editing = null; saveError = null },
-            onDelete = if (f.id != 0L) ({ scope.launch { repo.delete(f); editing = null } }) else null, error = saveError) { saved ->
+            onDelete = if (f.id != 0L) ({ scope.launch { repo.delete(f); editing = null } }) else null, error = saveError,
+            onOpenHelper = { openHelper(f.id) }) { saved ->
             scope.launch {
                 when (val r = repo.save(saved)) {
                     is SaveResult.Saved -> { editing = null; saveError = null }

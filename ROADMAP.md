@@ -27,6 +27,8 @@ Checklist: [docs/device-test.md](docs/device-test.md). More → Self-check is th
       import UI, and require confirmation before saving one as a finding.
 - [x] Keep a tamper-evident, append-only audit log per engagement (hash chain, verifier, Audit Log screen)
       and include that trail in the Markdown and PDF engagement report.
+- [x] Offline CVE and remediation lookup, with finding/Nmap matching and an optional local JSON pack import.
+- [x] Explain-only AI triage and writing helper (offline assistant by default; optional local endpoint).
 
 ## D3 — Planned features
 
