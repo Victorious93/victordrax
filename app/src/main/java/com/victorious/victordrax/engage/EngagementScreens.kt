@@ -212,6 +212,8 @@ fun EngagementDetailScreen(id: Long, settings: Settings, repo: SettingsRepo, go:
             }
             Button({ go("engagement/$id/findings") }, Modifier.fillMaxWidth()) { Text("Findings manager") }
             OutlinedButton({ go("engagement/$id/audit") }, Modifier.fillMaxWidth()) { Text("Audit log") }
+            OutlinedButton({ go("engagement/$id/triage") }, Modifier.fillMaxWidth()) { Text("AI triage & writing helper") }
+            OutlinedButton({ go("cve") }, Modifier.fillMaxWidth()) { Text("Offline CVE lookup") }
             OutlinedButton({ go("engagement/$id/report") }, Modifier.fillMaxWidth()) { Text("Pro report & CVSS") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ go("engagement/$id/scans") }, Modifier.weight(1f)) { Text("Scan results") }

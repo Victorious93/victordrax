@@ -39,6 +39,9 @@ Hostname scope entries are matched by name and may resolve to addresses outside 
 ## In-scope checks
 Before any tool, scan, workflow or scheduled run executes, VictorDrax checks the target against the engagement's scope. IPv4 and IPv6 targets match an exact address or a containing CIDR of the same family; hostnames match exactly or as a subdomain; wildcard entries match strict subdomains. Anything out of scope is refused.
 
+## CVE lookup and AI helper
+From the engagement screen you can open **Offline CVE lookup** and **AI triage & writing helper**. Both are advisory. The helper never runs tools and never changes scope or authorization.
+
 ## Audit log
 Each engagement has an append-only audit log. Open it from the engagement screen. VictorDrax records engagement creation, authorization and re-authorization (who, date, document, end date), scope lines added, edited or removed, tool, workflow, payload, BeEF and scheduled runs that were launched or refused by the gate, and findings added or updated.
 

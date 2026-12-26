@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.cve.CveMatcher
+import com.victorious.victordrax.cve.CveStore
 import com.victorious.victordrax.data.ImportScope
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.ScanImport
@@ -111,6 +113,8 @@ fun ScanTableView(table: ScanTable, title: String, scopeEntries: List<String>? =
         val keep = table.filter(query, host, openOnly).toSet()
         table.sortedBy(sortCol, desc).filter { it in keep }
     }
+    val ctx = LocalContext.current
+    val catalog = remember { runCatching { CveStore.merged(ctx) }.getOrNull() }
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Spacer(Modifier.height(12.dp)); GradientTitle(title, 22)
         Text("${table.hosts().size} hosts · ${table.rows.size} rows · showing ${filtered.size}", style = MaterialTheme.typography.bodySmall)
@@ -148,6 +152,18 @@ fun ScanTableView(table: ScanTable, title: String, scopeEntries: List<String>? =
                         }
                     }
                 }
+            }
+        }
+        val hits = catalog?.let { cat ->
+            filtered.flatMap { r -> CveMatcher.matchScanRow(cat, r).map { r to it } }
+                .distinctBy { it.second.entry.id }
+        }.orEmpty()
+        if (hits.isNotEmpty()) {
+            Text("Offline CVE matches", color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+            hits.take(8).forEach { (row, match) ->
+                Text("${match.entry.id} · ${row.host} ${row.service} ${row.versionText} · ${match.entry.title}",
+                    style = MaterialTheme.typography.bodySmall)
             }
         }
     }

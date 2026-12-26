@@ -101,6 +101,8 @@ class ScreenshotTest {
             "16_desktop" to "desktop", "17_settings" to "settings", "18_about" to "about",
             "19_self_check" to "selfcheck",
             "20_audit_log" to "engagement/$engId/audit",
+            "21_cve_lookup" to "cve",
+            "22_ai_triage" to "engagement/$engId/triage",
         )
         for ((name, r) in routes) { route.value = r; shot(dir, name) }
     }

@@ -126,7 +126,8 @@ fun AppShell(settings: Settings, repo: SettingsRepo, prefs: Prefs, pendingRoute:
     LaunchedEffect(pendingRoute.value) { pendingRoute.value?.let { go(it); pendingRoute.value = null } }
     val selected = primaryDests.firstOrNull { current?.startsWith(it.route) == true }?.route
 ?: if (current in listOf("install", "desktop", "settings", "about", "workflows", "packages", "backup", "beef", "payload", "manual", "mitm", "network", "schedules", "wireless", "selfcheck") || current?.startsWith("playbook/") == true) "more" else if (current?.startsWith("tool/") == true) "tools"
-        else if (current?.startsWith("engagement/") == true || current?.startsWith("scan/") == true) "engagements" else null
+        else if (current?.startsWith("engagement/") == true || current?.startsWith("scan/") == true) "engagements"
+        else if (current == "cve") "more" else null
 
     BoxWithConstraints {
         val wide = maxWidth >= 600.dp
@@ -173,8 +174,19 @@ private fun Host(nav: NavHostController, settings: Settings, repo: SettingsRepo,
         }
         composable("engagement/{id}/findings", listOf(navArgument("id") { type = NavType.LongType })) {
             val eid = it.arguments?.getLong("id") ?: 0
-            FindingsScreen(eid) { nav.navigate("engagement/$eid/report") }
+            FindingsScreen(eid, openReport = { nav.navigate("engagement/$eid/report") },
+                openHelper = { fid -> nav.navigate("engagement/$eid/triage" + if (fid != 0L) "/$fid" else "") })
         }
+        composable("engagement/{id}/triage", listOf(navArgument("id") { type = NavType.LongType })) {
+            com.victorious.victordrax.ai.AiHelperScreen(it.arguments?.getLong("id") ?: 0)
+        }
+        composable("engagement/{id}/triage/{fid}", listOf(
+            navArgument("id") { type = NavType.LongType },
+            navArgument("fid") { type = NavType.LongType },
+        )) {
+            com.victorious.victordrax.ai.AiHelperScreen(it.arguments?.getLong("id") ?: 0, it.arguments?.getLong("fid") ?: 0)
+        }
+        composable("cve") { com.victorious.victordrax.cve.CveLookupScreen() }
         composable("engagement/{id}/export", listOf(navArgument("id") { type = NavType.LongType })) {
             com.victorious.victordrax.report.ReportExportScreen(it.arguments?.getLong("id") ?: 0)
         }
@@ -217,7 +229,8 @@ fun MoreScreen(go: (String) -> Unit) {
             Triple("Install environment", Icons.Default.Download, "install"), Triple("Desktop (VNC)", Icons.Default.DesktopWindows, "desktop"),
             Triple("Backup & restore", Icons.Default.Lock, "backup"),
             Triple("BeEF-XSS control panel", Icons.Default.BugReport, "beef"),
-Triple("Payload & listener builder", Icons.Default.Memory, "payload"),
+            Triple("Payload & listener builder", Icons.Default.Memory, "payload"),
+            Triple("Offline CVE lookup", Icons.Default.Search, "cve"),
             Triple("Manual / Help", Icons.Default.MenuBook, "manual"),
             Triple("MITM proxy console", Icons.Default.SwapHoriz, "mitm"),
             Triple("Network discovery", Icons.Default.TravelExplore, "network"),

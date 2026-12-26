@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   VictorDrax connects to a BeEF-XSS REST API that the operator runs themselves, typically on
-  http://127.0.0.1:3000 inside the on-device VictorSuite/ANDRAX-NG environment. BeEF serves plain
-  HTTP, so cleartext is permitted to localhost and private-range hosts only. All other traffic
-  stays cleartext-disabled by the platform default.
+  http://127.0.0.1:3000 inside the on-device VictorSuite/ANDRAX-NG environment. The optional
+  explain-only AI helper may also call an operator-configured local OpenAI-compatible endpoint
+  (for example a private Ollama server). Cleartext is permitted so those local HTTP endpoints
+  can be reached. The AI helper is off by default and makes no network call until the operator
+  enables it and asks for a draft. Offline CVE lookup never uses the network.
 -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">127.0.0.1</domain>
         <domain includeSubdomains="false">localhost</domain>

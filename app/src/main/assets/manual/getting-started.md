@@ -12,7 +12,7 @@ The bottom bar (or side rail on wide screens) has five destinations:
 - **Tools** — the Kali tool library and GUI forms.
 - **Terminal** — hands commands to the VictorSuite terminal.
 - **Engage** — your engagements, scope, findings and reports.
-- **More** — everything else: self-check, workflows, scheduler, packages, install, desktop, backup, BeEF, settings, about and this manual.
+- **More** — everything else: self-check, workflows, scheduler, packages, install, desktop, backup, BeEF, offline CVE lookup, settings, about and this manual.
 
 ## Suggested first steps
 1. Read **Legal & authorization**.

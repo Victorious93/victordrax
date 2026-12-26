@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.victorious.victordrax.ai.OfflineAssistant
+import com.victorious.victordrax.cve.CveMatchList
+import com.victorious.victordrax.cve.CveMatcher
+import com.victorious.victordrax.cve.CveStore
+import com.victorious.victordrax.cve.ExplainOnlyBadge
 import com.victorious.victordrax.db.AppDb
 import com.victorious.victordrax.db.Finding
 import com.victorious.victordrax.findings.FindingLogic
@@ -160,7 +165,14 @@ fun CvssCalculator(initial: String, onVector: (String) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FindingEditor(initial: Finding, onDismiss: () -> Unit, onDelete: (() -> Unit)?, error: String? = null, onSave: (Finding) -> Unit) {
+fun FindingEditor(
+    initial: Finding,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)?,
+    error: String? = null,
+    onOpenHelper: (() -> Unit)? = null,
+    onSave: (Finding) -> Unit,
+) {
     val ctx = LocalContext.current
     var title by remember { mutableStateOf(initial.title) }
     var sev by remember { mutableStateOf(Severity.fromLabel(initial.severity)) }
@@ -174,6 +186,12 @@ fun FindingEditor(initial: Finding, onDismiss: () -> Unit, onDelete: (() -> Unit
     var remediation by remember { mutableStateOf(initial.remediation) }
     var showCalc by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var explain by remember { mutableStateOf<String?>(null) }
+    val catalog = remember { runCatching { CveStore.merged(ctx) }.getOrNull() }
+    val draftFinding = initial.copy(title = title, description = description, evidence = evidence, remediation = remediation, target = target, tags = tags, severity = sev.label)
+    val matches = remember(catalog, title, description, evidence, remediation, target, tags) {
+        catalog?.let { CveMatcher.matchFinding(it, draftFinding) }.orEmpty()
+    }
     // SAF picker: any file or screenshot. Persist read access so the URI survives reboots.
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
@@ -211,6 +229,16 @@ fun FindingEditor(initial: Finding, onDismiss: () -> Unit, onDelete: (() -> Unit
                 }
                 OutlinedButton({ pick.launch(arrayOf("image/*", "text/*", "application/pdf", "*/*")) }) { Text("Attach file / screenshot") }
                 OutlinedTextField(remediation, { remediation = it }, Modifier.fillMaxWidth(), label = { Text("Remediation") }, minLines = 2)
+                Text("Offline CVE / remediation", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                CveMatchList(matches) { entry -> remediation = CveMatcher.insertRemediation(remediation, entry) }
+                ExplainOnlyBadge(Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({
+                        catalog?.let { explain = OfflineAssistant.explainFinding(draftFinding, it) }
+                    }) { Text("Explain finding") }
+                    onOpenHelper?.let { open -> OutlinedButton(open) { Text("AI triage helper") } }
+                }
+                explain?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 error?.let { Text("⚠ $it", color = MaterialTheme.colorScheme.secondary) }
                 onDelete?.let { TextButton({ confirmDelete = true }) { Icon(Icons.Default.Delete, null); Text("Delete", color = MaterialTheme.colorScheme.error) } }
             }

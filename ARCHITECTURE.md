@@ -18,6 +18,8 @@ Single `:app` module (Kotlin, Compose, Room, WorkManager, Glance widgets) plus a
 | `capture/` | Run output capture: VictorSuite tees output to a per-run log that VictorDrax imports |
 | `audit/` | Append-only engagement audit log, SHA-256 hash chain, verifier, Audit Log screen |
 | `findings/`, `report/` | Findings, evidence, CVSS 3.1 calculator, PDF and Markdown reports |
+| `cve/` | Offline CVE/advisory catalog, matcher, SAF import, lookup screen |
+| `ai/` | Explain-only triage helper: offline assistant, optional local endpoint, encrypted API key |
 | `beef/`, `mitm/` | BeEF-XSS control panel and `mitmdump` console (through VictorSuite) |
 | `afos/` | afos-ng package catalog and install/update inside the chroot |
 | `install/` | Portable core install (local `*.tar.xz.cpt` via VictorSuite tar/xz) and the URL rootfs worker. Automatic download is still planned |
