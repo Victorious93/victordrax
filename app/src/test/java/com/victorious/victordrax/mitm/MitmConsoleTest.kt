@@ -10,7 +10,7 @@ class MitmConsoleTest {
 
     private fun eng(scope: String, authorized: Boolean = true) = Engagement(
         id = 1, name = "Lab", client = "Self", scope = scope,
-        authorizedBy = if (authorized) "Don" else "",
+        authorizedBy = if (authorized) "Alex" else "",
         authorizedDate = if (authorized) 1L else 0L,
         authDocUri = if (authorized) "content://auth/1" else "",
         authorizationEndsAt = if (authorized) 9_000_000_000_000L else null,

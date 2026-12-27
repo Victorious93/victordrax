@@ -8,7 +8,7 @@ import org.junit.Test
 class SchedulerTest {
     private val now = 1_800_000_000_000L
     private val authorized = Engagement(id = 7, name = "Lab", client = "Me", scope = "10.0.0.0/24\nlab.example.com",
-        authorizedBy = "Don", authorizedDate = 1L, authDocUri = "content://doc", authorizationEndsAt = 9_000_000_000_000L)
+        authorizedBy = "Alex", authorizedDate = 1L, authDocUri = "content://doc", authorizationEndsAt = 9_000_000_000_000L)
     private fun s(
         target: String = "10.0.0.5", commands: List<String> = listOf("nmap -sV -Pn {target}"),
         first: Long = now + 3_600_000L, repeat: Repeat = Repeat.ONCE, engId: Long = 7,
